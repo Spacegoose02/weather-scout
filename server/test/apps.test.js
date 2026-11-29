@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { testApp, cookieFrom } from './helpers.js';
+import { RELEASE_ANDROID_APP } from '../../shared/android-app.js';
 
 test('widget summary gives the Windows widget short strings and absolute image links', async () => {
   const { app } = await testApp();
@@ -32,7 +33,7 @@ test('assetlinks.json links the Android app only once a fingerprint is set', asy
   await off.app.close();
 
   const fp = 'ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89';
-  const { app } = await testApp({ env: { ANDROID_CERT_SHA256: `${fp}, 11:22`, AUTH_REQUIRED: 'true' } });
+  const { app } = await testApp({ env: { ANDROID_RELEASE_CERT_SHA256: '', ANDROID_CERT_SHA256: `${fp}, 11:22`, AUTH_REQUIRED: 'true' } });
   const res = await app.inject('/.well-known/assetlinks.json');
   assert.equal(res.statusCode, 200);
   const [link] = res.json();
@@ -62,4 +63,14 @@ test('assetlinks.json always vouches for the released APK, beside a server\'s ow
   const both = (await own.app.inject('/.well-known/assetlinks.json')).json();
   assert.deepEqual(both.map((l) => l.target.package_name), ['net.example.wx', 'app.weatherscout.android']);
   await own.app.close();
+});
+
+test('assetlinks.json vouches for the released APK out of the box', async () => {
+  const { app } = await testApp({ env: {} });
+  const res = await app.inject('/.well-known/assetlinks.json');
+  assert.equal(res.statusCode, 200);
+  const [link] = res.json();
+  assert.equal(link.target.package_name, RELEASE_ANDROID_APP.packageName);
+  assert.deepEqual(link.target.sha256_cert_fingerprints, RELEASE_ANDROID_APP.certSha256);
+  await app.close();
 });

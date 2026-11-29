@@ -9,7 +9,7 @@
 // its own fingerprints (an APK it built itself) with ANDROID_CERT_SHA256.
 export const RELEASE_ANDROID_APP = {
   packageName: 'app.weatherscout.android',
-  certSha256: [],
+  certSha256: ['5D:39:7E:C1:1D:18:C7:05:74:8F:A8:E3:E6:AF:AA:CA:FF:1D:FF:61:42:D2:A7:4C:5C:50:5C:D5:FB:93:54:68'],
 };
 
 export const parseFingerprints = (v) => String(v || '').split(/[\s,]+/).map((f) => f.trim().toUpperCase()).filter(Boolean);
