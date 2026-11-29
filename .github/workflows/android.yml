@@ -105,6 +105,15 @@ jobs:
           apk=$(ls app/build/outputs/apk/*/*.apk | head -1)
           mkdir -p ../dist && cp "$apk" "../dist/$name"
           echo "APK=dist/$name" >> "$GITHUB_ENV"
+          # Signed builds also get an Android App Bundle (.aab), the file the
+          # Google Play Console asks for. Phones install the .apk.
+          if [ "$SIGNED" = true ]; then
+            ./gradlew --no-daemon bundleRelease \
+              -PwsAppName="$APP_NAME" -PwsPackageName="$PACKAGE" \
+              -PwsVersionName="$VERSION" -PwsVersionCode="${{ github.run_number }}"
+            cp app/build/outputs/bundle/release/*.aab "../dist/weather-scout-$VERSION.aab"
+            echo "AAB=dist/weather-scout-$VERSION.aab" >> "$GITHUB_ENV"
+          fi
 
       - name: Summary
         run: |
@@ -115,6 +124,7 @@ jobs:
             echo "- Package: ${{ steps.cfg.outputs.package }}"
             echo "- Signing fingerprint: \`$fp\`"
             if [ "${{ steps.cfg.outputs.signed }}" = true ]; then
+              echo "- Google Play bundle: \`$(basename "$AAB")\` (upload it in the Play Console; phones install the .apk)"
               echo ""
               echo "So the app opens full screen on every server, put this fingerprint in \`certSha256\` in \`shared/android-app.js\` (once; it stays the same for every build with this key). A server can also add it as \`ANDROID_CERT_SHA256\`."
             else
@@ -127,10 +137,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: weather-scout-android
-          path: ${{ env.APK }}
+          path: |
+            ${{ env.APK }}
+            ${{ env.AAB }}
 
       - name: Attach to release
         if: github.event_name == 'release' && steps.cfg.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" "$APK" --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" "$APK" ${AAB:+"$AAB"} --clobber

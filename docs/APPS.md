@@ -37,6 +37,12 @@ name* if you changed it. Check `https://<your address>/.well-known/assetlinks.js
 Android checks again after you reinstall or clear Chrome's data. The app still works with the
 bar; it just isn't full screen.
 
+**Feels like an app:** Rocky shows on a splash screen while it opens, and long-pressing the
+icon offers **Radar**, **Storm Center**, **Learn** and **Change server**. On a phone without
+Chrome (or another browser that supports Trusted Web Activities), the app opens Weather Scout
+in its own built-in browser view instead, so it still works; "Use my location" and alerts
+need Chrome there.
+
 **Plain http** addresses work too after a warning, but the app then shows a browser bar and
 "Use my location" and alerts don't work, so use https (see "HTTPS" in the README).
 
@@ -69,7 +75,8 @@ in GitHub secrets, so every release installs over the last one. One-time setup:
    | `ANDROID_KEY_PASSWORD` | optional: only if the key has its own password (the script uses the same one, so skip it) |
 
 3. **Build:** *Actions → Android app → Run workflow*, or publish a release (for example
-   `v0.13.0`) and `weather-scout-0.13.0.apk` is attached to it. The run's summary shows the
+   `v0.13.0`) and `weather-scout-0.13.0.apk` is attached to it, plus `weather-scout-0.13.0.aab`
+   for the Google Play Console if you want to publish it on Play. The run's summary shows the
    **signing fingerprint**.
 
 4. **Let every server trust it:** paste that fingerprint into `certSha256` in
