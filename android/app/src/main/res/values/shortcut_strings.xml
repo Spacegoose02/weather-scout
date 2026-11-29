@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's long-press menu. -->
+<resources>
+    <string name="shortcutRadarShort">Radar</string>
+    <string name="shortcutRadarLong">Radar and cameras</string>
+    <string name="shortcutStormsShort">Storm Center</string>
+    <string name="shortcutStormsLong">Storm Center</string>
+    <string name="shortcutLearnShort">Learn</string>
+    <string name="shortcutLearnLong">Learn and explore</string>
+</resources>
