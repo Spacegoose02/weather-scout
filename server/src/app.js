@@ -70,6 +70,7 @@ import { registerSeasonOdds } from './seasonodds.js';
 import { EmailAlertService, registerEmailAlerts } from './email.js';
 import { SchoolService, registerSchool, schoolPushPayload } from './school.js';
 import { cleanOutfit, rockySvg } from '../../shared/rocky-outfit.js';
+import { registerChannel, channelPayload } from './channel.js';
 
 const MIN = 60_000;
 
@@ -80,7 +81,7 @@ function rockyPath({ items, mood }) {
   return `/api/connect/rocky.svg?${q}`;
 }
 
-export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = true, pushSend, mqttConnect, WebSocketImpl, mailTransport } = {}) {
+export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = true, pushSend, mqttConnect, WebSocketImpl, mailTransport, channelSpawn } = {}) {
   const cfg = config || loadConfig();
   const app = Fastify({ logger, trustProxy: true });
   const cache = new TtlCache();
@@ -1064,6 +1065,35 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       relation: ['delegate_permission/common.handle_all_urls'],
       target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fps },
     }));
+  });
+
+  // ---- the Weather Scout Channel (TV-style looping forecast, IPTV streams) -----
+  // See server/src/channel.js and docs/CHANNEL.md.
+  const channelData = async (q = {}) => {
+    const home = cfg.defaultLocation;
+    const atHome = q.lat == null || q.lon == null;
+    const l = loc({ lat: atHome ? home.lat : q.lat, lon: atHome ? home.lon : q.lon, units: q.units });
+    const [fc, al, aq] = await Promise.all([forecast(l), settle(alerts(l)), settle(air(l))]);
+    const point = await settle(cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })));
+    const text = await settle(cache.wrap(key('fctext', l), 30 * MIN, () => nws.getTextForecast(l, { userAgent: cfg.nwsUserAgent, fetchImpl, point })));
+    const alertList = al?.alerts || [];
+    const name = q.name || (atHome ? home.name : point?.name || null);
+    return channelPayload({
+      location: { ...l, name },
+      forecast: fc,
+      alerts: alertList,
+      air: aq,
+      text,
+      kid: kidReport(fc, { alerts: alertList, air: aq }),
+      moon: moonPhase(),
+    });
+  };
+  registerChannel(app, {
+    cfg,
+    channelData,
+    checkKey: (h) => appKeys.check(h),
+    rockyFile: [path.join(cfg.webDist, 'rocky/rocky.png'), new URL('../../web/public/rocky/rocky.png', import.meta.url).pathname].find((f) => fs.existsSync(f)),
+    spawnImpl: channelSpawn,
   });
 
   // ---- web app ---------------------------------------------------------------

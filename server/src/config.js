@@ -133,6 +133,18 @@ export function loadConfig(env = process.env) {
       search: bool(env.STORM_CHASER_SEARCH, true),
     },
     camerasFile: env.CAMERAS_FILE || path.join(dataDir, 'cameras.json'),
+    // The Weather Scout Channel (/channel, and live TV streams for IPTV apps).
+    channel: {
+      enabled: bool(env.CHANNEL, true),
+      ffmpeg: env.CHANNEL_FFMPEG || 'ffmpeg',
+      fps: Math.min(30, Math.max(5, num(env.CHANNEL_FPS, 15))),
+      videoBitrate: /^\d+[kKmM]?$/.test(env.CHANNEL_VIDEO_BITRATE || '') ? env.CHANNEL_VIDEO_BITRATE : '1500k',
+      idleSeconds: Math.max(15, num(env.CHANNEL_IDLE_SECONDS, 60)),
+      maxStreams: Math.max(1, num(env.CHANNEL_MAX_STREAMS, 4)),
+      musicDir: env.CHANNEL_MUSIC_DIR || path.join(dataDir, 'channel-music'),
+      // The address IPTV apps should use, when the server sits behind a proxy that hides it.
+      publicUrl: env.CHANNEL_PUBLIC_URL || '',
+    },
     env,
   };
   return cfg;

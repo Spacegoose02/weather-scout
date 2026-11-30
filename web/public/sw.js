@@ -161,7 +161,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // The watch page is its own small page, not the app shell.
+  // The watch page and the weather channel are their own pages, not the app shell.
+  if (url.pathname === '/channel' || url.pathname.startsWith('/channel/')) return;
   if (req.mode === 'navigate' && url.pathname !== '/watch.html') return event.respondWith(page(event));
   if (url.pathname.startsWith('/assets/')) return event.respondWith(asset(event));
   if (url.pathname.startsWith('/api/')) {
