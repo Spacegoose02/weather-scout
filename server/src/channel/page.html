@@ -11,7 +11,7 @@
   drawn by shared/channel/show.js (the same code the server uses for the live
   TV stream). Leave it on a spare screen, or press F for full screen.
 
-    ?theme=retro|kids|night|synthwave   the look (left and right arrow keys change it)
+    ?theme=retro|kids|night|synthwave|amber|ocean|winter|sunrise   the look (left and right arrow keys change it)
     ?lat=..&lon=..&name=..              another place (the server's home is the default)
     ?key=wsk_...                        an app key, when the server needs sign-in
     ?menu=0                             never show the controls (for kiosks)
@@ -20,7 +20,7 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   canvas { position: absolute; inset: 0; margin: auto; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; display: block; }
-  body.retro canvas { image-rendering: pixelated; }
+  body.retro canvas, body.amber canvas { image-rendering: pixelated; }
   body.idle { cursor: none; }
   .bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
     width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 12px; border-radius: 14px; background: #0b1020e6; color: #fff; box-shadow: 0 8px 30px #0008; transition: opacity .3s; }
@@ -62,12 +62,32 @@
       if (!r.ok) throw new Error(body.error || `Error ${r.status}`);
       data = body;
       err.textContent = '';
+      loadMap();
     } catch (e) {
       err.textContent = data ? `Could not update the weather (${e.message}). Showing the last forecast.` : e.message;
     }
   }
   load();
   setInterval(load, 5 * 60_000);
+
+  // The street map under the radar (raw pixels), fetched once per area.
+  let map = null;
+  let mapKey = '';
+  async function loadMap() {
+    const r = data?.radar;
+    if (!r?.map) return;
+    const k = `${r.box.west},${r.box.north},${r.map.width}x${r.map.height}`;
+    if (k === mapKey) return;
+    mapKey = k;
+    try {
+      const res = await fetch(`/channel/radar-map.bin?${pass}`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(String(res.status));
+      const px = new Uint8ClampedArray(await res.arrayBuffer());
+      if (px.length === r.map.width * r.map.height * 4) map = { width: r.map.width, height: r.map.height, data: px };
+    } catch {
+      mapKey = ''; // try again with the next weather update
+    }
+  }
 
   // Rocky, as plain pixels for the painter.
   let rocky = null;
@@ -90,7 +110,7 @@
     if (ts - last < 33) return;
     last = ts;
     const now = Date.now();
-    renderFrame({ frame, data, theme, t: now, now: new Date(now), rocky });
+    renderFrame({ frame, data, theme, t: now, now: new Date(now), rocky, map });
     ctx.putImageData(image, 0, 0);
   }
   requestAnimationFrame(draw);
@@ -98,7 +118,7 @@
   // Controls: theme buttons, full screen, and the TV playlist link.
   function setTheme(id) {
     theme = id;
-    document.body.className = document.body.className.replace(/\b(retro|kids|night|synthwave)\b/g, '').trim();
+    for (const x of THEMES) document.body.classList.remove(x.id);
     document.body.classList.add(id);
     q.set('theme', id);
     history.replaceState(null, '', `?${q}`);

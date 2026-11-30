@@ -3,9 +3,10 @@
 // (server/src/channel/page.html) and the server's live stream
 // (server/src/channel.js) both call renderFrame() with the same data, so they
 // show the same show.
-import { Frame } from './raster.js';
+import { Frame, withAlpha } from './raster.js';
 import { drawIcon, drawMoonPhase } from './icons.js';
 import { themeFor } from './themes.js';
+import { radarLayer, frameAt, strikeColor, stormsNearby, lightningNear, CELL_COLORS, CELL_WORDS, RADAR_LEGEND } from './radar.js';
 
 export const WIDTH = 1280;
 export const HEIGHT = 720;
@@ -76,6 +77,7 @@ function clockParts(now, tz) {
 export function runningOrder(data) {
   const pages = [{ id: 'now', title: 'Current Conditions', ms: 11000 }];
   if (data?.alerts?.length) pages.push({ id: 'alerts', title: 'Weather Alerts', ms: 13000 });
+  if (data?.radar?.frames?.length) pages.push({ id: 'radar', title: 'Local Radar', ms: 15000 });
   const periods = data?.periods || [];
   for (let i = 0; i < Math.min(periods.length, 6); i += 2) pages.push({ id: 'local', title: 'Local Forecast', ms: 12000, start: i });
   pages.push({ id: 'hourly', title: 'The Next 12 Hours', ms: 11000 });
@@ -124,23 +126,23 @@ export function crawlText(data) {
  * WIDTH x HEIGHT; one is made when left out). `now` is the wall clock for the
  * on-screen time. Returns the frame.
  */
-export function renderFrame({ frame, data, theme: themeId = 'retro', t = 0, now = new Date(), rocky = null } = {}) {
+export function renderFrame({ frame, data, theme: themeId = 'retro', t = 0, now = new Date(), rocky = null, map = null } = {}) {
   const f = frame || new Frame(WIDTH, HEIGHT);
   const th = themeFor(themeId);
   const font = th.font;
   const T = (text, x, y, o = {}) => f.text(plain(text), x, y, { font, color: th.text, shadow: th.shadow, ...o });
-  const ctx = { f, th, font, T, data, t, rocky, units: data?.units || {} };
+  const ctx = { f, th, font, T, data, t, rocky, map, now, units: data?.units || {} };
 
   paintBackground(f, th, t);
 
   const { page, elapsed } = pageAt(data, t);
   // Header: the channel name, the page title and the clock.
   const titleColor = th.title;
-  T('WEATHER SCOUT', 40, 36, { size: 18, color: th.id === 'kids' ? '#fff3d6' : th.dim, spacing: 2 });
+  T('WEATHER SCOUT', 40, 36, { size: 18, color: th.headerDim || th.dim, spacing: 2 });
   T(page.title, 40, 78, { size: 40, color: titleColor, maxWidth: 820 });
   const clock = clockParts(now, data?.timezone);
-  T(clock.time, WIDTH - 40, 48, { size: 30, align: 'right', color: th.id === 'kids' ? '#ffffff' : th.text });
-  T(clock.date, WIDTH - 40, 80, { size: 22, align: 'right', color: th.id === 'kids' ? '#fff3d6' : th.dim });
+  T(clock.time, WIDTH - 40, 48, { size: 30, align: 'right', color: th.headerText || th.text });
+  T(clock.date, WIDTH - 40, 80, { size: 22, align: 'right', color: th.headerDim || th.dim });
 
   // The page itself, revealed with a quick wipe.
   if (!data?.current) {
@@ -157,6 +159,7 @@ export function renderFrame({ frame, data, theme: themeId = 'retro', t = 0, now 
   }
 
   drawCrawl(ctx);
+  th.after?.(f, t);
   return f;
 }
 
@@ -223,6 +226,124 @@ const PAGES = {
       T(k, 670, y + 10, { size: 30, color: th.dim });
       T(v, 1200, y + 10, { size: 30, align: 'right' });
     });
+  },
+
+  radar({ f, th, T, data, map, now }, page, elapsed) {
+    const r = data.radar;
+    const mw = r.map?.width || 500;
+    const mh = r.map?.height || 500;
+    const mx = 48;
+    const my = TOP + 10 + Math.max(0, (BOTTOM - TOP - 20 - mh) / 2);
+    const { west, east, north, south } = r.box;
+    const px = (lon) => mx + ((lon - west) / (east - west)) * mw;
+    const py = (lat) => my + ((north - lat) / (north - south)) * mh;
+    th.panel(f, mx - 8, my - 8, mw + 16, mh + 16);
+    f.clip(mx, my, mw, mh);
+    // The map, the radar loop and the range rings (25, 50 and 75 miles).
+    const i = frameAt(r.frames.length, elapsed);
+    const fr = r.frames[i];
+    const home = data.location;
+    f.image(radarLayer(r, fr, map, mw, mh, home), mx, my, mw, mh);
+    const hx = px(home.lon);
+    const hy = py(home.lat);
+    const perMile = mh / ((north - south) * 69.05);
+    for (const m of [25, 50, 75]) f.text(`${m} mi`, hx + 4, hy - m * perMile - 4, { font: 'sans', size: 16, color: '#ffffffaa', shadow: '#000000' });
+    // Lightning in the last half hour.
+    for (const [age, lat, lon] of data.lightning || []) {
+      const x = px(lon);
+      const y = py(lat);
+      const c = strikeColor(age);
+      f.rect(x - 4, y - 1, 9, 3, c);
+      f.rect(x - 1, y - 4, 3, 9, c);
+    }
+    // Storm cells and where they will be in 15, 30, 45 and 60 minutes.
+    for (const c of data.cells || []) {
+      const color = CELL_COLORS[c.level] || CELL_COLORS.storm;
+      const x = px(c.lon);
+      const y = py(c.lat);
+      const track = (c.track || []).filter((p) => p.min > 0);
+      if (track.length) {
+        let ax = x;
+        let ay = y;
+        for (const p of track) {
+          const bx = px(p.lon);
+          const by = py(p.lat);
+          f.line(ax, ay, bx, by, 6, '#000000aa');
+          f.line(ax, ay, bx, by, 3, color);
+          f.circle(bx, by, 4, '#000000');
+          f.circle(bx, by, 3, color);
+          ax = bx;
+          ay = by;
+        }
+        // An arrowhead at the end of the track.
+        const last = track[track.length - 1];
+        const prev = track.length > 1 ? track[track.length - 2] : { lat: c.lat, lon: c.lon };
+        const ang = Math.atan2(py(last.lat) - py(prev.lat), px(last.lon) - px(prev.lon));
+        const ex = px(last.lon);
+        const ey = py(last.lat);
+        const head = [[ex + Math.cos(ang) * 12, ey + Math.sin(ang) * 12], [ex + Math.cos(ang + 2.4) * 10, ey + Math.sin(ang + 2.4) * 10], [ex + Math.cos(ang - 2.4) * 10, ey + Math.sin(ang - 2.4) * 10]];
+        f.polygon(head, color);
+      }
+      f.circle(x, y, 9, '#000000');
+      f.circle(x, y, 7, color);
+      f.circle(x, y, 3, '#ffffff');
+    }
+    // Home.
+    f.circle(hx, hy, 9, '#000000');
+    f.circle(hx, hy, 7, '#ffffff');
+    f.circle(hx, hy, 4, '#ff3b7a');
+    f.text(plain(home.name || 'Home'), hx + 14, hy + 6, { font: 'sans', size: 20, color: '#ffffff', shadow: '#000000', outline: '#000000aa' });
+    // The frame's time and the colour key.
+    const time = new Date(fr.time);
+    const clock = clockParts(time, data.timezone).time.replace(/:\d\d (AM|PM)$/, ' $1');
+    f.roundRect(mx + 10, my + 10, 150, 34, 8, '#000000aa');
+    f.text(clock, mx + 85, my + 34, { font: 'sans', size: 20, color: i === r.frames.length - 1 ? '#ffffff' : '#c9d1dc', align: 'center' });
+    const lx = mx + mw - 190;
+    const ly = my + mh - 34;
+    f.roundRect(lx - 10, ly - 22, 190, 46, 8, '#000000aa');
+    f.text('Light', lx, ly - 6, { font: 'sans', size: 14, color: '#ffffffcc' });
+    f.text('Heavy', lx + 170, ly - 6, { font: 'sans', size: 14, color: '#ffffffcc', align: 'right' });
+    const seg = 170 / RADAR_LEGEND.length;
+    RADAR_LEGEND.forEach((c, k) => f.rect(lx + k * seg, ly + 2, seg + 0.5, 10, [c[0], c[1], c[2], 1]));
+    if (r.credit) f.text(r.credit, mx + 8, my + mh - 8, { font: 'sans', size: 12, color: '#ffffff99' });
+    f.unclip();
+    // The side panel: storms heading this way, lightning, the severe risk.
+    const sx = mx + mw + 24;
+    const sw = 1240 - sx;
+    th.panel(f, sx, TOP + 10, sw, BOTTOM - TOP - 20);
+    let y = TOP + 52;
+    T('Storms nearby', sx + 22, y, { size: 28, color: th.heading });
+    y += 16;
+    const storms = stormsNearby(data.cells || []).filter((c) => c.miles == null || c.miles <= 120);
+    const listEnd = BOTTOM - 190;
+    if (!storms.length) {
+      T('None within 100 miles.', sx + 22, y + 32, { size: 22, color: th.dim });
+    }
+    for (const c of storms) {
+      const rowH = c.eta != null ? 98 : 74;
+      if (y + rowH > listEnd) break;
+      const color = CELL_COLORS[c.level] || CELL_COLORS.storm;
+      f.circle(sx + 32, y + 26, 9, color);
+      T(CELL_WORDS[c.level] || 'Storm', sx + 50, y + 34, { size: 22, maxWidth: sw - 70 });
+      const where = [c.miles != null ? `${c.miles} mi ${c.dir ? c.dir.toLowerCase() : ''}`.trim() : null, c.moving && c.mph ? `moving ${c.moving.toLowerCase()} ${c.mph} mph` : null].filter(Boolean).join(', ');
+      T(where, sx + 50, y + 60, { size: 18, color: th.dim, maxWidth: sw - 70 });
+      if (c.eta != null) T(c.eta <= 0 ? 'Over us now' : `Here in about ${Math.max(5, Math.round(c.eta / 5) * 5)} min`, sx + 50, y + 86, { size: 20, color: th.bad, maxWidth: sw - 70 });
+      y += rowH;
+    }
+    f.rect(sx + 22, listEnd + 6, sw - 44, 2, withAlpha(th.dim, 0.35));
+    y = listEnd + 46;
+    const ln = lightningNear(data.lightning || [], data.location);
+    T('Lightning, last 30 min', sx + 22, y, { size: 22, color: th.heading });
+    const lnText = data.lightning == null ? 'Not set up on this server'
+      : !ln.total ? 'No strikes on the map'
+        : ln.within10 ? `${ln.within10} within 10 miles. Stay inside!`
+          : `Closest strike ${ln.closest} miles away`;
+    T(lnText, sx + 22, y + 32, { size: 20, color: ln.within10 ? th.bad : th.text, maxWidth: sw - 44 });
+    y += 84;
+    T('Severe storm risk today', sx + 22, y, { size: 22, color: th.heading });
+    const risk = data.outlook;
+    const riskColor = { TSTM: th.good, MRGL: '#7fd17f', SLGT: th.warn, ENH: '#ff922b', MDT: th.bad, HIGH: '#d62bd6' }[risk?.level] || th.dim;
+    T(risk ? risk.name : 'None', sx + 22, y + 32, { size: 22, color: riskColor });
   },
 
   alerts({ f, th, T, data }) {

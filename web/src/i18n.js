@@ -74,6 +74,7 @@ export const ES = {
   Go: 'Ir',
   'Use my location': 'Usar mi ubicación',
   'Saved places': 'Lugares guardados',
+  'Weather Scout Channel: a looping TV-style forecast for a spare screen or your TV': 'Canal Weather Scout: un pronóstico estilo TV que se repite, para una pantalla libre o tu TV',
   Kids: 'Niños',
   'Big, simple, friendly view for kids': 'Vista grande, sencilla y amigable para niños',
   'Switch units': 'Cambiar unidades',

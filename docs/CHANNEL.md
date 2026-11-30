@@ -11,12 +11,13 @@ Weather Channel code, art, fonts or logos are used.
 
 ## What's on
 
-Each loop is about 80 seconds and plays the same order on every screen:
+Each loop is about 95 seconds and plays the same order on every screen:
 
 | Page | What it shows |
 | --- | --- |
 | Current Conditions | Big temperature and picture, feels like, humidity, dew point, wind, gusts, pressure trend, visibility, UV, clouds |
 | Weather Alerts | Only when there are alerts: each alert with its headline and the kid-friendly "what to do" |
+| Local Radar | The last 30 minutes of NEXRAD radar on a street map around home (lower 48 US), with range rings, storm cell tracks (where each storm will be in 15, 30, 45 and 60 minutes), lightning from the last 30 minutes, and a side panel: storms nearby and when they get here, lightning, and today's SPC severe risk |
 | Local Forecast | The forecaster's words from weather.gov, two periods per page (outside the US: written from our own daily numbers) |
 | The Next 12 Hours | Hourly pictures, a temperature line and rain-chance bars |
 | Extended Forecast | Five days: picture, highs, lows and rain chances |
@@ -34,10 +35,14 @@ clock shows the location's local time.
 | Rocky Kids | `kids` | Bright sky, drifting clouds, rolling hills, big friendly type |
 | Night | `night` | Dark and calm, for a dim room |
 | Synthwave | `synthwave` | Neon sunset over a moving grid |
+| Amber Terminal | `amber` | Glowing amber text and scan lines on a black screen |
+| Deep Ocean | `ocean` | Sunbeams and bubbles drifting up through deep blue water |
+| Snow Day | `winter` | Frosty blues and whites with snow falling |
+| Sunrise | `sunrise` | Soft peach and coral morning colours |
 
 ## Watch it in a browser
 
-Open **`/channel`** on your server, for example `http://weather.local:8080/channel`.
+Press **📺 TV** in the app's top bar (it opens the channel for the place you're looking at; from Kid mode it opens Rocky Kids), or open **`/channel`** on your server, for example `http://weather.local:8080/channel`.
 
 - Move the mouse to show the controls: pick a theme, go full screen, or copy the TV playlist link.
 - Keys: left and right arrows change the theme, **F** toggles full screen.
@@ -50,8 +55,8 @@ Open **`/channel`** on your server, for example `http://weather.local:8080/chann
 1. In BingeBandit open **Server → Live TV** and add a source:
    - **M3U playlist:** `http://YOUR-SERVER:8080/channel/playlist.m3u`
    - **XMLTV guide:** `http://YOUR-SERVER:8080/channel/guide.xml`
-2. Four channels appear in the *Weather Scout* group, one per theme (channel
-   numbers 900 to 903), each with an hour-by-hour guide that describes the
+2. Eight channels appear in the *Weather Scout* group, one per theme (channel
+   numbers 900 to 907), each with an hour-by-hour guide that describes the
    forecast for that hour.
 
 Use the address BingeBandit can reach Weather Scout at. The playlist builds its
@@ -99,6 +104,11 @@ Only use music you have the rights to play.
 | `CHANNEL_MUSIC_DIR` | `/data/channel-music` | Where the background music lives |
 | `CHANNEL_FFMPEG` | `ffmpeg` | Path to FFmpeg, when running outside Docker |
 | `CHANNEL_PUBLIC_URL` | (the address the playlist was fetched from) | Base address for the links inside the playlist |
+
+The radar's street map is Esri's dark gray canvas (free, no key), downloaded
+once per area and kept in `/data/channel-cache`. If it can't be reached, the
+radar shows on a plain grid instead. Lightning needs the lightning feed to be on
+(see the Live lightning section of the README).
 
 The channel always shows the server's home location (`DEFAULT_LAT`,
 `DEFAULT_LON`, `DEFAULT_LOCATION_NAME`, or the one set in Family & settings).

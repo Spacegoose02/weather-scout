@@ -71,6 +71,9 @@ import { EmailAlertService, registerEmailAlerts } from './email.js';
 import { SchoolService, registerSchool, schoolPushPayload } from './school.js';
 import { cleanOutfit, rockySvg } from '../../shared/rocky-outfit.js';
 import { registerChannel, channelPayload } from './channel.js';
+import { radarLoop, radarFor } from './channel/radar.js';
+import { outlookSummary, CAT_NAME } from '../../shared/outlook.js';
+import { inBox as inLatLonBox } from '../../shared/lightning.js';
 
 const MIN = 60_000;
 
@@ -477,7 +480,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   app.decorate('liveHub', liveHub);
   app.addHook('preClose', async () => liveHub.closeAll());
   registerFeedHealth(app, { health: feedHealth, extra: () => ({ keys: { airnow: !!cfg.env.AIRNOW_API_KEY, purpleair: !!cfg.env.PURPLEAIR_API_KEY, pollen: !!cfg.env.GOOGLE_POLLEN_API_KEY } }) });
-  registerRadarNowcast(app, { nowcast: new RadarNowcast(cache, fetchImpl, { log: app.log }), latLonSchema, loc });
+  const nowcast = new RadarNowcast(cache, fetchImpl, { log: app.log });
+  registerRadarNowcast(app, { nowcast, latLonSchema, loc });
   // Northern lights tonight (NOAA SWPC Kp forecast and OVATION), with tonight's clouds.
   const aurora = new AuroraService(cache, fetchImpl);
   const auroraFor = (l, fc) => aurora.outlook(l, fc);
@@ -1078,7 +1082,23 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     const text = await settle(cache.wrap(key('fctext', l), 30 * MIN, () => nws.getTextForecast(l, { userAgent: cfg.nwsUserAgent, fetchImpl, point })));
     const alertList = al?.alerts || [];
     const name = q.name || (atHome ? home.name : point?.name || null);
+    // The Local Radar page: the radar loop, storm cells, lightning and the SPC risk.
+    const radar = await settle(cache.wrap(`chradar:${l.lat},${l.lon}`, 3 * MIN, () => radarLoop(nowcast, l)));
+    const box = radar?.box || radarFor(l).box;
+    const cellList = await settle(stormCells.cellsNearPlace(l, 200));
+    let strikes = null;
+    if (lightning.enabled) {
+      lightning.touch();
+      const since = Date.now() - 30 * MIN;
+      strikes = lightning.query(box, { since, limit: 3000 }).map((s) => [Math.round((Date.now() - s.t) / 6000) / 10, s.lat, s.lon]);
+    }
+    const spc = await settle(cache.wrap('spc:1', 15 * MIN, () => severe.getOutlook(1, fetchImpl)));
+    const risk = spc ? outlookSummary(spc, l).here : null;
     return channelPayload({
+      radar,
+      cells: cellList ? cellList.filter((c) => inLatLonBox(c, box) || (c.threat && c.miles <= 150)).slice(0, 12) : null,
+      lightning: strikes,
+      outlook: risk ? { level: risk, name: CAT_NAME[risk] || risk } : null,
       location: { ...l, name },
       forecast: fc,
       alerts: alertList,
@@ -1092,6 +1112,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     cfg,
     channelData,
     checkKey: (h) => appKeys.check(h),
+    fetchImpl,
     rockyFile: [path.join(cfg.webDist, 'rocky/rocky.png'), new URL('../../web/public/rocky/rocky.png', import.meta.url).pathname].find((f) => fs.existsSync(f)),
     spawnImpl: channelSpawn,
   });

@@ -258,6 +258,21 @@ export class Frame {
     const sy = img.height / h;
     const src = img.data;
     const iw = img.width;
+    if (sx === 1 && sy === 1 && x === Math.round(x) && y === Math.round(y)) {
+      // Same size: copy pixel for pixel.
+      for (let yy = y0; yy < y1; yy++) {
+        let i = (yy * this.width + x0) * 4;
+        let j = ((yy - y) * iw + (x0 - x)) * 4;
+        for (let xx = x0; xx < x1; xx++, i += 4, j += 4) {
+          const a = src[j + 3];
+          if (!a) continue;
+          if (a === 255 && alpha >= 1) {
+            this.data[i] = src[j]; this.data[i + 1] = src[j + 1]; this.data[i + 2] = src[j + 2]; this.data[i + 3] = 255;
+          } else this.blend(i, src[j], src[j + 1], src[j + 2], (a / 255) * alpha);
+        }
+      }
+      return;
+    }
     // Shrinking a lot: average a small block so it doesn't sparkle.
     const step = Math.max(1, Math.floor(Math.min(sx, sy) / 1.5));
     for (let yy = y0; yy < y1; yy++) {
