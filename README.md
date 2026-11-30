@@ -27,6 +27,12 @@ from free, official data sources.
 
 - **Today**: current conditions, feels-like, dew point, pressure trend, UV, air quality,
   a 2-hour "rain starting in…" nowcast, a scrubbable 48-hour timeline and a 10-day forecast.
+- **Smart blend forecast**: the temperatures and rain chances on Today are a blend of Open-Meteo's best match,
+  NOAA's National Blend of Models and the NWS forecasters' own hourly forecast (US), and ECMWF, GFS, ICON and GEM,
+  each weighted by how close it has been at your place over the last week (the forecast scorecard). The footer
+  shows each source's share. If Open-Meteo can't be reached, the forecast comes from the NWS (US) or MET Norway
+  (everywhere else), and if every source is down, the last good forecast shows with the time it was saved.
+  `FORECAST_BLEND=false` goes back to Open-Meteo's best match alone.
 - **Your own dashboard**: Today is a grid of cards you can pick, drag into order and size (S, M, L):
   forecast, radar loop, nearby cameras, alerts, tides, why-lessons, Rocky's outfit, the Den-Duty board,
   a weather journal and Stargazing tonight (which planets are up, where to look, moonrise and moonset).
@@ -39,10 +45,14 @@ from free, official data sources.
   years, play "warmer or colder than today?", hear Rocky's record book and earn the Time Traveler badge.
 - **Next 2 hours, wind, air & UV**: a 15-minute rain chart for the next 2 hours, a wind compass
   with a 24-hour wind and gust chart, and an air quality breakdown by pollutant with 48-hour AQI and
-  UV strips and a sunscreen window. The map adds an infrared satellite layer.
+  UV strips and a sunscreen window. The map adds a satellite layer with four pictures (infrared, true color GeoColor, visible and water vapor
+  air mass, all GOES-East via NASA GIBS) and a ▶ loop of the last 2 hours in full screen.
 - **Hurricanes & ocean**: active storms from the National Hurricane Center with forecast cones and
   tracks on the map, NOAA buoys (waves, water temperature, wind), and today's tides when you're near
   the coast.
+  The 🍝 *Hurricane spaghetti models* map layer draws every forecast track for each active storm from the NHC's
+  public ATCF guidance: the official forecast, consensus, GFS, ECMWF, UKMET, Canadian, the hurricane models (HAFS,
+  HWRF, HMON) and the GEFS ensemble members, with a line on how far apart the models are at day 3 and day 5.
 - **Ocean** (in Learn & Explore, made for kids with a grown-up view too): the latest ocean discoveries from NOAA Ocean
   Exploration, Schmidt Ocean Institute, MBARI and ScienceDaily, with kid-sized summaries, topic tags, "wow
   word" meanings and read-aloud (and "Rocky, explain it!" when the AI helper is on); a creature of the week
@@ -78,6 +88,10 @@ from free, official data sources.
   arrives. The map draws each storm's next hour as a dotted track, and a 🌨️ **Rain, snow & ice** layer tints
   where it is raining, snowing, mixing or freezing. Turn on ⛈️ *Storm heading your way* in alerts for a push
   when a strong storm is about an hour out.
+- **Hail swaths and rotation tracks**: NOAA's MRMS hail size (MESH) and low-level rotation tracks for the last 24 hours,
+  as 🧊 and 🌪️ map layers over the lower 48, and a 🧊 *Hail & rotation* dashboard card that answers "did hail hit here?"
+  (the biggest hail within 2 miles, with its size as a coin or ball). Read straight from `mrms.ncep.noaa.gov` (GRIB2,
+  no key); needs outbound access to that host.
 - **Winter & travel**: a ❄️ *Winter & roads* card with snow in the next 24 and 48 hours, when roads
   could ice over (freezing rain, or wet roads refreezing) and a rough snow day or delay chance for the
   next school morning. A 🚗 *Trip forecast* card shows the weather along a drive at the time you'll be
@@ -85,7 +99,10 @@ from free, official data sources.
 - **Easier to see** (⚙️ Settings): larger text, a color-blind friendly radar (red-green), and less
   motion (no animations, the radar loop waits for ▶). A *Skip to the weather* link and live map
   status help keyboard and screen-reader users.
-- **NWS alerts** for your exact location, most severe first, with plain-language kid versions.
+- **NWS alerts** for your exact location, most severe first, with plain-language kid versions. Outside the US the
+  same cards, map, push and email alerts use **Environment Canada** (alert polygons from MSC GeoMet) and, across
+  Europe, **MeteoAlarm** (matched to your region and county through OpenStreetMap Nominatim). Needs outbound access to
+  `api.weather.gc.ca`, `feeds.meteoalarm.org` and `nominatim.openstreetmap.org`.
 - **Family safety plan** (🛡️ in the account menu, the Safety plan dashboard card, or the alerts banner):
   a shelter spot for tornadoes, severe thunderstorms, floods and hurricanes, meeting places, emergency
   contacts, an editable Ready.gov-style emergency kit checklist, drill log, and a one-page printout for
@@ -97,6 +114,8 @@ from free, official data sources.
   radar** (single NEXRAD sites, echo tops, rain totals, HRRR future radar, every active NWS warning
   nationwide with a warnings list, SPC severe outlooks, dark map), plus
   state DOT 511 road cameras pinned where they really are (clustered, with live snapshots).
+  A **〰️ Wind flow** layer animates the wind right on the map (streaks drift with the current 10 m wind from
+  Open-Meteo, colored calm to gale; with *Less motion* on they hold still).
   A **🌬️ Windy** button opens [Windy](https://www.windy.com) right where you're looking: animated
   wind, gusts, rain, temperature, clouds, pressure, storm energy and waves from ECMWF, GFS or ICON,
   at the ground or up to the jet stream, with a one-line kid explanation of each layer.
@@ -130,6 +149,11 @@ from free, official data sources.
 - **Severe weather alerts on your phone**: tap 🔔 to get a push notification when the NWS issues a
   warning, watch or advisory for your place, even with the app closed. Needs an https address
   (behind your reverse proxy); on iPhone, add Weather Scout to the Home Screen first.
+  Each device can also get alerts for up to 4 more places (school, Grandma's) and, with 📍 *Wherever this device is*,
+  for where the phone is right now: the app reports its location each time it opens (at most every 15 minutes,
+  only when location is already allowed), and a location older than a day is not used. An alert that covers two of
+  your places is sent once. Apps can report a location with `POST /api/push/location` and
+  `{ endpoint, lat, lon }` (the device's push endpoint).
 - **Personal alerts** (in 🔔 alerts, per device): rain or snow starting in the next hour, frost or freeze
   tonight, strong gusts, dangerous heat, snow on the way, the northern lights and a strong storm on the radar heading your way, each with your own
   number (for example gusts at 40 mph or a low at or below 32°F). Each one is sent once, and quiet hours
@@ -160,6 +184,9 @@ from free, official data sources.
 - **Your own weather station** (Ecowitt, Ambient Weather, Tempest, or anything that speaks the
   Weather Underground protocol) next to the forecast, and **Home Assistant** sensors over MQTT
   with auto-discovery, or its REST API ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
+- **Webhooks**: a JSON POST to Home Assistant, Node-RED or any URL on new warnings, your own thresholds (frost,
+  gusts, heat, rain soon, snow, a storm heading your way) and lightning, each sent once and optionally signed
+  ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md#webhooks-warnings-your-own-thresholds-lightning)).
 - **Across the US** (dashboard card): every state under a severe or flood risk today and tomorrow, the
   most dangerous active warnings (tornado emergencies and PDS warnings first), counts by kind, and
   today's storm reports on a small map.

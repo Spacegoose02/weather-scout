@@ -56,6 +56,11 @@ import { AirSensorService, registerAirSensors } from './airsensors.js';
 import { BackyardTuning, registerTuning } from './tuning.js';
 import { registerOdds } from './odds.js';
 import { RadarNowcast, registerRadarNowcast } from './radarcast.js';
+import { Mrms, registerMrms } from './mrms.js';
+import { getSpaghetti } from './spaghetti.js';
+import { registerWindGrid } from './windgrid.js';
+import { IntlAlerts } from './intlalerts.js';
+import { WebhookService, registerWebhooks } from './webhooks.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -64,6 +69,7 @@ import { ClimateService, registerClimate } from './climate.js';
 import { registerClassroom } from './classroom.js';
 import { nextRain, nextRainText, nextRainShort } from '../../shared/glance.js';
 import { getScorecard } from './scorecard.js';
+import { ForecastService } from './forecastblend.js';
 import { registerNational } from './national.js';
 import { SpaceWeatherService, registerSpaceWeather } from './spaceweather.js';
 import { registerSeasonOdds } from './seasonodds.js';
@@ -117,7 +123,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const stations = new StationService(cfg, { fetchImpl, log: app.log });
   const lightning = new LightningService(cfg, { fetchImpl, log: app.log, WebSocketImpl });
   // Lightning alerts keep the feeds running even when nobody has the map open.
-  lightning.alertsWanted = () => (push ? push.lightningCount() > 0 : false);
+  const webhooks = new WebhookService(db, { fetchImpl, log: app.log, units: cfg.units });
+  lightning.alertsWanted = () => (push ? push.lightningCount() > 0 : false) || webhooks.lightningCount() > 0;
   await auth.bootstrapAdmin();
 
   await app.register(fastifyCookie, { secret: loadOrCreateSecret(cfg) });
@@ -176,8 +183,36 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const loc = (q) => ({ lat: Math.round(q.lat * 100) / 100, lon: Math.round(q.lon * 100) / 100, units: q.units || cfg.units });
   const key = (prefix, l) => `${prefix}:${l.lat},${l.lon},${l.units}`;
 
-  const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => openMeteo.getForecast(l, fetchImpl));
-  const alerts = (l) => cache.wrap(key('al', { ...l, units: '' }), 2 * MIN, () => nws.getAlerts(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+  // The scorecard weights the forecast blend. Never wait for it: use it once it's cached.
+  const scorecardFor = (l) => cache.wrap(key('scorecard', l), 3 * 60 * MIN, () => getScorecard(l, { fetchImpl, userAgent: cfg.nwsUserAgent }));
+  const cachedScorecard = (l) => {
+    const hit = cache.get(key('scorecard', l));
+    if (hit === undefined) scorecardFor(l).catch(() => {});
+    return hit ?? null;
+  };
+  const forecastService = new ForecastService({
+    fetchImpl,
+    userAgent: cfg.nwsUserAgent,
+    blend: cfg.forecastBlend,
+    log: app.log,
+    bestMatch: (l) => openMeteo.getForecast(l, fetchImpl),
+    point: (l) => cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })),
+    scorecard: cachedScorecard,
+  });
+  const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => forecastService.get(l));
+  // US places: NWS. Elsewhere (the NWS points lookup says 404): Environment Canada or MeteoAlarm.
+  const intlAlerts = new IntlAlerts({ fetchImpl, cache, userAgent: cfg.nwsUserAgent, log: app.log });
+  const outsideUs = async (l) => {
+    try {
+      await cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+      return false;
+    } catch (err) {
+      return err.status === 404 || err.status === 400;
+    }
+  };
+  const alerts = (l) => cache.wrap(key('al', { ...l, units: '' }), 2 * MIN, async () => (
+    (await outsideUs(l)) ? intlAlerts.getAlerts(l) : nws.getAlerts(l, { userAgent: cfg.nwsUserAgent, fetchImpl })
+  ));
   // Pollen outside Europe comes from Google (needs GOOGLE_POLLEN_API_KEY). It's a daily
   // forecast, so a 3-hour cache keeps one home server far inside the free allowance.
   const pollenKey = () => cfg.env.GOOGLE_POLLEN_API_KEY || '';
@@ -271,6 +306,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       forecast: fc,
       alerts: alertList,
       alertsAvailable: !!al,
+      alertsSource: al ? al.source || null : null,
+      alertsCovered: al ? al.covered !== false : true,
       air: aq,
       kid: kidReport(fc, { alerts: alertList, air: aq }),
       health: healthReport(fc),
@@ -346,6 +383,11 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const activeStorms = () => cache.wrap('tropics', 15 * MIN, () => tropics.getStorms(fetchImpl, { log: app.log }));
   const hurricaneImpacts = new HurricaneImpacts(cache, fetchImpl, { storms: activeStorms, log: app.log });
   app.get('/api/tropics', async () => activeStorms());
+  // Spaghetti models: every forecast track for one active storm (NHC ATCF a-deck).
+  app.get('/api/tropics/:id/models', async (req) => {
+    const id = String(req.params.id || '').toLowerCase();
+    return cache.wrap(`spaghetti:${id}`, 20 * MIN, () => getSpaghetti(id, fetchImpl));
+  });
   app.get('/api/buoys', { schema: boxSchema }, async (req) => {
     const q = req.query;
     const units = q.units || cfg.units;
@@ -396,7 +438,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // Which model was right at this place over the last week (Open-Meteo Previous Runs + NWS station).
   app.get('/api/models/scorecard', { schema: latLonSchema }, async (req) => {
     const l = loc(req.query);
-    return cache.wrap(key('scorecard', l), 3 * 60 * MIN, () => getScorecard(l, { fetchImpl, userAgent: cfg.nwsUserAgent }));
+    return scorecardFor(l);
   });
 
   app.get('/api/models', { schema: latLonSchema }, async (req) => {
@@ -466,6 +508,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // v0.9: live air sensors and smoke, a forecast tuned to the backyard, forecast odds, radar rain timing.
   const airSensors = new AirSensorService(cache, fetchImpl, { log: app.log, keys: () => ({ airnow: cfg.env.AIRNOW_API_KEY || '', purpleair: cfg.env.PURPLEAIR_API_KEY || '' }) });
   registerAirSensors(app, { sensors: airSensors, latLonSchema, loc, boxSchema });
+  // Animated wind layer on the map.
+  registerWindGrid(app, { cache, fetchImpl, boxSchema });
   const tuning = new BackyardTuning(db, { stations, forecast: (p) => forecast(loc(p)), home: () => cfg.defaultLocation, log: app.log });
   registerTuning(app, { tuning, latLonSchema, loc });
   app.decorate('tuning', tuning);
@@ -482,6 +526,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerFeedHealth(app, { health: feedHealth, extra: () => ({ keys: { airnow: !!cfg.env.AIRNOW_API_KEY, purpleair: !!cfg.env.PURPLEAIR_API_KEY, pollen: !!cfg.env.GOOGLE_POLLEN_API_KEY } }) });
   const nowcast = new RadarNowcast(cache, fetchImpl, { log: app.log });
   registerRadarNowcast(app, { nowcast, latLonSchema, loc });
+  // Hail swaths and rotation tracks (NOAA MRMS).
+  registerMrms(app, { mrms: new Mrms({ fetchImpl, cache, log: app.log }), latLonSchema, loc });
   // Northern lights tonight (NOAA SWPC Kp forecast and OVATION), with tonight's clouds.
   const aurora = new AuroraService(cache, fetchImpl);
   const auroraFor = (l, fc) => aurora.outlook(l, fc);
@@ -547,8 +593,19 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   app.get('/api/push/key', async (req, reply) => (push ? { publicKey: push.publicKey, levels: LEVELS } : pushOff(reply)));
   app.post('/api/push/status', { schema: { body: subSchema } }, async (req, reply) => (push ? push.status(req.body.endpoint) : pushOff(reply)));
   app.post('/api/push/subscribe', {
-    schema: { body: { type: 'object', required: ['subscription', 'place'], properties: { subscription: { type: 'object' }, place: { type: 'object' }, levels: { type: 'array', items: { type: 'string' }, maxItems: 3 }, briefingTime: { type: ['string', 'null'], maxLength: 5 }, lightningMiles: { type: ['integer', 'null'], minimum: 0, maximum: 100 }, rules: { type: ['object', 'null'] }, units: { type: 'string', enum: ['imperial', 'metric'] } } } },
-  }, async (req, reply) => (push ? reply.code(201).send(push.subscribe(req.body, req.user?.id ?? null)) : pushOff(reply)));
+    schema: { body: { type: 'object', required: ['subscription', 'place'], properties: { subscription: { type: 'object' }, place: { type: 'object' }, levels: { type: 'array', items: { type: 'string' }, maxItems: 3 }, briefingTime: { type: ['string', 'null'], maxLength: 5 }, lightningMiles: { type: ['integer', 'null'], minimum: 0, maximum: 100 }, rules: { type: ['object', 'null'] }, units: { type: 'string', enum: ['imperial', 'metric'] }, alsoPlaces: { type: 'array', maxItems: 10, items: { type: 'object' } }, follow: { type: 'boolean' }, here: { type: ['object', 'null'] } } } },
+  }, async (req, reply) => (push ? reply.code(201).send(push.subscribe({ ...req.body, here: req.body.here ? await nameHere(req.body.here) : null }, req.user?.id ?? null)) : pushOff(reply)));
+  // Follow me: the app (web or Android) reports where the device is when it opens.
+  // Body: { endpoint, lat, lon }. Named from the NWS (US) when it can be.
+  const nameHere = async (p) => {
+    if (p.name) return p;
+    const l = loc({ lat: Number(p.lat), lon: Number(p.lon) });
+    const g = await settle(cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })));
+    return { ...p, name: g?.name || '' };
+  };
+  app.post('/api/push/location', {
+    schema: { body: { type: 'object', required: ['endpoint', 'lat', 'lon'], properties: { endpoint: { type: 'string', maxLength: 2000 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lon: { type: 'number', minimum: -180, maximum: 180 }, name: { type: 'string', maxLength: 80 } } } },
+  }, async (req, reply) => (push ? push.setLocation(req.body.endpoint, await nameHere(req.body)) : pushOff(reply)));
   app.post('/api/push/unsubscribe', { schema: { body: subSchema } }, async (req, reply) => (push ? { ok: push.unsubscribe(req.body.endpoint) } : pushOff(reply)));
   app.post('/api/push/test', {
     schema: { body: subSchema },
@@ -606,7 +663,12 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     tuning.start();
     email.start(pushAlerts, cfg.push.pollSeconds * 1000, { shelterFor, timeZoneFor });
     school.start();
+    webhooks.start({ getAlerts: pushAlerts, getForecast: pushForecast, getAurora: auroraFor, cellsFor: (place) => stormCells.approaching(place), lightning }, cfg.push.pollSeconds * 1000);
   });
+  // Outbound webhooks (Family & settings › Home Assistant): admin only.
+  registerWebhooks(app, { webhooks, requireAdmin });
+  app.decorate('webhooks', webhooks);
+  app.addHook('onClose', async () => webhooks.stop());
 
   // Saved settings take effect without a restart: restart only what changed.
   settings.onChange((changed) => {

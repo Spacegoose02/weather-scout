@@ -40,6 +40,7 @@ import { popupMode } from './chasers/chasers.js';
 import { configureVoice } from './kid/speak.js';
 import { useTheme } from './theme/useTheme.js';
 import { useA11y } from './a11y.js';
+import { startFollowReports } from './push.js';
 
 export default function App() {
   const [config, setConfig] = useState(null);
@@ -62,6 +63,9 @@ export default function App() {
     return out;
   });
   const { signInError } = returned;
+
+  // Follow me alerts: tell the server where this device is when the app opens.
+  useEffect(() => startFollowReports(), []);
 
   useEffect(() => {
     api('/api/config')

@@ -23,6 +23,7 @@ export const CARDS = [
   { id: 'radar', group: 'weather', title: 'Radar', emoji: '📡', sizes: ['s', 'm', 'l'], blurb: 'Live NEXRAD loop around you' },
   { id: 'cameras', group: 'weather', title: 'Nearby cameras', emoji: '📷', sizes: ['s', 'm', 'l'], blurb: 'The closest road cameras, live when they can be' },
   { id: 'reports', group: 'weather', title: 'Weather reports', emoji: '📣', sizes: ['s', 'm', 'l'], blurb: 'Report what is falling, and see family and NWS spotter reports nearby' },
+  { id: 'hail', group: 'weather', title: 'Hail & rotation', emoji: '🧊', sizes: ['s', 'm', 'l'], blurb: 'Did hail hit here? The biggest hail and strongest rotation the radars saw nearby in the last 24 hours' },
   { id: 'cells', group: 'weather', title: 'Storm tracker', emoji: '⛈️', sizes: ['s', 'm', 'l'], blurb: 'Storms on the radar near you, which way they are moving and when they could arrive' },
   { id: 'spc', group: 'weather', title: 'Severe storm outlook', emoji: '⛈️', sizes: ['s', 'm', 'l'], blurb: 'The Storm Prediction Center map for today through day 3, your risk level and storm reports' },
   { id: 'national', group: 'weather', title: 'Across the US', emoji: '🇺🇸', sizes: ['m', 'l'], blurb: 'Severe storm and flash flood risk across the country, every warning ranked, and the biggest storm reports' },

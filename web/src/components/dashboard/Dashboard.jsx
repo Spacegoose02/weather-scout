@@ -29,6 +29,7 @@ import TripCard from '../winter/TripCard.jsx';
 import StormTracker from '../hazards/StormTracker.jsx';
 import FireSmoke from '../hazards/FireSmoke.jsx';
 import Aurora from './Aurora.jsx';
+import HailCheck from './HailCheck.jsx';
 import Scorecard from './Scorecard.jsx';
 import StormPhoto from '../kid/StormPhoto.jsx';
 import NiceDay from './NiceDay.jsx';
@@ -81,6 +82,7 @@ function renderCard(id, size, ctx) {
     case 'backyard': return location ? <BackyardCard location={location} units={units} kidMode={kidMode} size={size} /> : null;
     case 'odds': return location ? <OddsCard location={location} units={units} kidMode={kidMode} size={size} /> : null;
     case 'plan': return <BestTimes weather={weather} units={units} kidMode={kidMode} size={size} />;
+    case 'hail': return location ? <HailCheck location={location} kidMode={kidMode} size={size} /> : null;
     case 'aurora': return location ? <Aurora location={location} kidMode={kidMode} size={size} /> : null;
     case 'scorecard': return location ? <Scorecard location={location} units={units} kidMode={kidMode} size={size} /> : null;
     case 'national': return <NationalCard location={location} kidMode={kidMode} size={size} />;
@@ -231,7 +233,11 @@ export default function Dashboard({ weather, location, units, kidMode, user, loa
       </div>
 
       <p className="source">
-        Forecast: {weather.forecast.source}. Alerts: National Weather Service.
+        Forecast: {weather.forecast.blend
+          ? <span title={weather.forecast.blend.note}>smart blend of {weather.forecast.blend.sources.map((x) => `${x.name} ${x.weight}%`).join(', ')}</span>
+          : weather.forecast.source}.
+        {weather.forecast.stale && weather.forecast.savedAt ? ` Every forecast source is down, so this is the copy saved at ${new Date(weather.forecast.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''}
+        {' '}Alerts: {weather.alertsSource || 'National Weather Service'}.
         {loading ? ' Updating…' : ` ${t('Updated {t}', { t: at })}.`}
       </p>
     </div>

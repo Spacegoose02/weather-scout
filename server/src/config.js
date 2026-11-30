@@ -22,6 +22,8 @@ export function loadConfig(env = process.env) {
       lon: num(env.DEFAULT_LON, -77.436),
     },
     units: env.DEFAULT_UNITS === 'metric' ? 'metric' : 'imperial',
+    // Blend NBM, the NWS forecast and the global models into the main forecast (FORECAST_BLEND=false: Open-Meteo best match only).
+    forecastBlend: bool(env.FORECAST_BLEND, true),
     // NWS asks every client to send a User-Agent that identifies the app and a contact.
     // Canada/Mexico radar from RainViewer on the radar map (WORLD_RADAR=off hides it).
     worldRadar: bool(env.WORLD_RADAR, true),

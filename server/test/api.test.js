@@ -23,7 +23,7 @@ test('NWS gets a User-Agent and results are cached', async () => {
   const { app, fetchImpl } = await testApp({ env: { NWS_USER_AGENT: 'TestScout (me@example.com)' } });
   await app.inject('/api/weather?lat=37.54&lon=-77.43');
   await app.inject('/api/weather?lat=37.541&lon=-77.431');
-  const nwsCalls = fetchImpl.calls.filter((c) => c.url.includes('api.weather.gov'));
+  const nwsCalls = fetchImpl.calls.filter((c) => c.url.includes('api.weather.gov/alerts'));
   assert.equal(nwsCalls.length, 1);
   assert.equal(nwsCalls[0].opts.headers['User-Agent'], 'TestScout (me@example.com)');
   await app.close();

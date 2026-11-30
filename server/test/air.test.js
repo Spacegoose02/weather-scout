@@ -48,4 +48,8 @@ test('radar config includes the satellite layer', () => {
   const r = radarFrames();
   assert.match(r.satellite.wms, /^https:\/\/gibs\.earthdata\.nasa\.gov\//);
   assert.equal(r.satellite.layers, 'GOES-East_ABI_Band13_Clean_Infrared');
+  assert.deepEqual(r.satellite.kinds.map((k) => k.id), ['ir', 'geocolor', 'visible', 'airmass']);
+  assert.equal(r.satellite.loop.length, 10);
+  assert.match(r.satellite.loop[9], /^\d{4}-\d\d-\d\dT\d\d:\d0:00Z$/);
+  assert.ok(Date.parse(r.satellite.loop[9]) <= Date.now() - 30 * 60_000);
 });

@@ -75,6 +75,12 @@ const ADDED_COLUMNS = {
     ['lightning_alert_at', 'INTEGER'], // ms: when the current "lightning nearby" alert went out (NULL = all clear)
     ['lightning_last_strike', 'INTEGER'], // ms: newest strike inside the circle since that alert
     ['rules', 'TEXT'], // personal alerts (shared/thresholds.js cleanRules) as JSON, or NULL for none
+    ['also_places', 'TEXT'], // up to 4 more places for NWS alerts, JSON [{ lat, lon, name }], or NULL
+    ['follow', 'INTEGER NOT NULL DEFAULT 0'], // 1: also alert for wherever this device is (follow me)
+    ['follow_lat', 'REAL'], // the device's last reported place (rounded to ~1 km)
+    ['follow_lon', 'REAL'],
+    ['follow_name', 'TEXT'],
+    ['follow_at', 'INTEGER'], // ms: when the device last reported where it is
   ],
   media_feeds: [
     ['scope', "TEXT NOT NULL DEFAULT 'national'"], // local | national

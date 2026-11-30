@@ -84,3 +84,46 @@ test('a failing alert fetch does not stop other places', async () => {
   assert.equal(sent.length, 1);
   await app.close();
 });
+
+test('extra places and follow me: each alert once, labeled by place', async () => {
+  const school = { name: 'Grandma, NC', lat: 35.78, lon: -78.64 };
+  const trip = { lat: 40.71, lon: -74.0 };
+  const byPlace = {
+    '37.54,-77.44': [{ id: 'home-1', event: 'Tornado Warning', severity: 'Extreme', headline: 'Tornado Warning' }],
+    '35.78,-78.64': [{ id: 'nc-1', event: 'Flood Warning', severity: 'Severe', headline: 'Flood' }, { id: 'home-1', event: 'Tornado Warning', severity: 'Extreme' }],
+    '40.71,-74': [{ id: 'ny-1', event: 'Winter Storm Warning', severity: 'Severe', headline: 'Snow' }],
+  };
+  const { app, sent } = await setup();
+  const res = await app.inject({ method: 'POST', url: '/api/push/subscribe', payload: { subscription: sub(7), place, alsoPlaces: [school, place, { lat: 999, lon: 0 }], follow: true } });
+  assert.equal(res.statusCode, 201);
+  const st = res.json();
+  assert.equal(st.alsoPlaces.length, 1, 'the home place and a bad place are dropped');
+  assert.equal(st.follow, true);
+  assert.equal(st.here, null);
+
+  const getAlerts = async ({ lat, lon }) => ({ alerts: byPlace[`${lat},${lon}`] || [] });
+  let r = await app.push.check(getAlerts);
+  assert.equal(r.sent, 2);
+  assert.ok(sent.some((s) => s.payload.title.includes('Grandma, NC')));
+
+  // The phone reports it is in New York.
+  const loc = await app.inject({ method: 'POST', url: '/api/push/location', payload: { endpoint: sub(7).endpoint, lat: trip.lat, lon: trip.lon, name: 'New York, NY' } });
+  assert.equal(loc.statusCode, 200);
+  assert.equal(loc.json().updated, true);
+  r = await app.push.check(getAlerts);
+  assert.equal(r.sent, 1);
+  assert.match(sent.at(-1).payload.title, /where you are \(near New York, NY\)/);
+
+  // A stale location is not used.
+  r = await app.push.check(getAlerts, Date.now() + 25 * 3600_000);
+  assert.equal(r.places, 2);
+
+  // Follow off: location reports are ignored.
+  await app.inject({ method: 'POST', url: '/api/push/subscribe', payload: { subscription: sub(7), place, follow: false } });
+  const ignored = (await app.inject({ method: 'POST', url: '/api/push/location', payload: { endpoint: sub(7).endpoint, lat: 1, lon: 1 } })).json();
+  assert.equal(ignored.updated, false);
+  assert.equal(ignored.here, null);
+  const unknown = await app.inject({ method: 'POST', url: '/api/push/location', payload: { endpoint: 'https://push.example/none', lat: 1, lon: 1 } });
+  assert.equal(unknown.statusCode, 404);
+  await app.close();
+});

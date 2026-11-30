@@ -10,10 +10,19 @@ export const LAYER_GROUPS = [
     layers: [
       { id: 'radar', icon: '🌧️', label: 'Radar' },
       { id: 'satellite', icon: '🛰️', label: 'Satellite clouds' },
+      { id: 'wind', icon: '〰️', label: 'Wind flow', note: 'Animated wind right now: the brighter and faster the streaks, the stronger the wind' },
       { id: 'lightning', icon: '⚡', label: 'Lightning', note: 'Strikes from the last 30 minutes' },
       { id: 'cells', icon: '⛈️', label: 'Storm tracks', note: 'Where each storm on the radar is heading in the next hour' },
       { id: 'ptype', icon: '🌨️', label: 'Rain, snow & ice', note: 'Tints where it is raining, snowing, mixing or freezing (model estimate)' },
       { id: 'storms', icon: '🌀', label: 'Hurricanes & tropical storms' },
+      { id: 'spaghetti', icon: '🍝', label: 'Hurricane spaghetti models', note: 'Every computer model\'s track for each active storm. The tighter the lines, the surer the track' },
+    ],
+  },
+  {
+    title: 'After the storm',
+    layers: [
+      { id: 'hail', icon: '🧊', label: 'Hail swaths', note: 'The biggest hail the radars saw in the last 24 hours (NOAA MRMS)' },
+      { id: 'rotation', icon: '🌪️', label: 'Rotation tracks', note: 'Where storms spun in the last 24 hours. Not proof of a tornado (NOAA MRMS)' },
     ],
   },
   {
@@ -52,10 +61,14 @@ export const DEFAULT_LAYERS = {
   // and cameras. Everything else waits in 🗂️ Layers.
   radar: true,
   satellite: false,
+  wind: false,
   lightning: true,
   cells: false,
   ptype: false,
   storms: false,
+  spaghetti: false,
+  hail: false,
+  rotation: false,
   warnings: true,
   watches: true,
   advisories: true,

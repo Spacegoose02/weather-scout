@@ -149,3 +149,37 @@ You can also pull the kid-friendly summary with Home Assistant's `rest` sensor; 
 | `HA_PUBLISH_SECONDS` | `300` | How often the home forecast is sent (60 or more) |
 
 Units follow `DEFAULT_UNITS`. Pressure is always hPa.
+
+## Webhooks (warnings, your own thresholds, lightning)
+
+Weather Scout can also push events to Home Assistant (or Node-RED, n8n, a script) the moment they happen.
+In *Family & settings › App settings › Home Assistant › Webhooks*, add a webhook with a name, an address, a
+place and what to send:
+
+- **Warnings, watches, advisories** from the NWS (Environment Canada or MeteoAlarm outside the US)
+- **Thresholds**: frost or freeze tonight at your number, gusts at your number, dangerous heat, rain or snow
+  starting in the next hour, snow on the way, a strong storm on the radar heading your way
+- **Lightning** within a distance, then an all-clear after 30 quiet minutes
+
+Each event is sent once, as a JSON POST:
+
+```json
+{
+  "source": "weather-scout",
+  "event": "threshold",
+  "rule": "freeze",
+  "title": "🥶 Freeze tonight: low of 30°F",
+  "message": "It should drop to 30°F around 5 AM. Cover tender plants, bring pets inside.",
+  "place": { "name": "Richmond, VA", "lat": 37.54, "lon": -77.44 },
+  "sentAt": "2026-11-30T21:04:00.000Z"
+}
+```
+
+`event` is `alert` (with an `alert` object: `event`, `severity`, `headline`, `onset`, `ends`…), `threshold` (with
+`rule`), `lightning`, `lightning_clear` or `test`. With a secret, the header `X-WeatherScout-Signature` is
+`sha256=` and the hex HMAC-SHA256 of the raw body.
+
+In Home Assistant: *Settings › Automations › Create › Webhook trigger*, copy its address (for example
+`http://homeassistant.local:8123/api/webhook/weather-scout`) into Weather Scout and press *Send a test*.
+The automation can use `{{ trigger.json.title }}`, `{{ trigger.json.event }}` and `{{ trigger.json.rule }}`,
+for example to close the garage before hail or turn on the porch heater on a freeze.

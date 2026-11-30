@@ -75,6 +75,7 @@ export async function reverseGeocode({ lat, lon }, { userAgent, fetchImpl } = {}
     office: raw?.properties?.cwa || null,
     radarStation: raw?.properties?.radarStation || null,
     forecastUrl: raw?.properties?.forecast || null,
+    forecastHourlyUrl: raw?.properties?.forecastHourly || null,
   };
 }
 

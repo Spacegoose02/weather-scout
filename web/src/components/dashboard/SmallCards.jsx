@@ -155,8 +155,9 @@ export function AlertsCard({ weather, kidMode, onAlerts }) {
           <button className="link" onClick={onAlerts}>Push alerts</button>
         </span>
       </div>
-      {!weather.alertsAvailable && <p className="hint">The National Weather Service did not answer. Alerts will show again soon.</p>}
-      {weather.alertsAvailable && list.length === 0 && <p className="dash-calm">✅ {kidMode ? 'No weather warnings. All calm!' : 'No watches, warnings or advisories here right now.'}</p>}
+      {!weather.alertsAvailable && <p className="hint">The weather service did not answer. Alerts will show again soon.</p>}
+      {weather.alertsAvailable && weather.alertsCovered === false && <p className="hint">Weather Scout has official warnings for the US, Canada and Europe (MeteoAlarm). There's no warning feed for this place yet.</p>}
+      {weather.alertsAvailable && weather.alertsCovered !== false && list.length === 0 && <p className="dash-calm">✅ {kidMode ? 'No weather warnings. All calm!' : 'No watches, warnings or advisories here right now.'}</p>}
       {list.length > 0 && <p className="hint">Tap the alert at the top of the page for the details and what to do.</p>}
       <ul className="dash-alert-list">
         {list.map((a) => (

@@ -4,6 +4,7 @@ import { changedValues } from '../ai/settings.js';
 import { Source, Secret, Result } from './SettingsFields.jsx';
 import DefaultLayersField from './map/DefaultLayersField.jsx';
 import EmailRecipients from './EmailRecipients.jsx';
+import WebhooksPanel from './WebhooksPanel.jsx';
 import SchoolStatusPanel from './SchoolStatusPanel.jsx';
 
 // Family & settings: everything else that used to need the Unraid template
@@ -170,6 +171,7 @@ export default function AppSettingsPanel() {
             )}
             {g.id === 'email' && <EmailRecipients PlaceFinder={PlaceFinder} />}
             {g.id === 'school' && <SchoolStatusPanel />}
+            {g.id === 'homeassistant' && <WebhooksPanel PlaceFinder={PlaceFinder} />}
           </details>
         );
       })}
