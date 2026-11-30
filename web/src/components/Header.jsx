@@ -5,6 +5,20 @@ import { t } from '../i18n.js';
 
 // Grown-ups get search, saved places, Kids, units and ⚙️ Settings. In the kid
 // view the header is just the place, the badge counter and a way back.
+// The Weather Scout Channel (/channel, docs/CHANNEL.md) for the place on screen.
+// Kid mode opens the Rocky Kids theme.
+export function channelHref(location, units, kidMode = false) {
+  const q = new URLSearchParams();
+  if (location?.lat != null && location?.lon != null) {
+    q.set('lat', String(location.lat));
+    q.set('lon', String(location.lon));
+    if (location.name) q.set('name', location.name);
+  }
+  if (units) q.set('units', units);
+  if (kidMode) q.set('theme', 'kids');
+  return `/channel${q.size ? `?${q}` : ''}`;
+}
+
 export default function Header({ location, onLocation, saved, kidMode, onKidMode, units, onUnits, onSettings, badges = 0, onBadges }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
@@ -118,6 +132,7 @@ export default function Header({ location, onLocation, saved, kidMode, onKidMode
 
       {kidMode ? (
         <div className="header-actions">
+          <a className="ghost-link" href={channelHref(location, units, true)} target="_blank" rel="noopener" title={t('Weather Scout Channel: a looping TV-style forecast for a spare screen or your TV')}>📺 {t('TV')}</a>
           <button className="ghost kid-badges" onClick={onBadges} aria-label={`My badges: ${badges}`}>🏅 {badges}</button>
           <button className="ghost" onClick={() => onKidMode(false)} title={t('Back to the grown-up view')}>🧑 {t('Grown-ups')}</button>
         </div>
@@ -133,6 +148,7 @@ export default function Header({ location, onLocation, saved, kidMode, onKidMode
           <button className="ghost" onClick={() => onUnits(units === 'imperial' ? 'metric' : 'imperial')} title={t('Switch units')}>
             {units === 'imperial' ? '°F' : '°C'}
           </button>
+          <a className="ghost-link" href={channelHref(location, units)} target="_blank" rel="noopener" title={t('Weather Scout Channel: a looping TV-style forecast for a spare screen or your TV')}>📺 {t('TV')}</a>
           <button className="ghost" onClick={onSettings} title={t('Settings')} aria-label={t('Settings')}>⚙️</button>
         </div>
       )}
