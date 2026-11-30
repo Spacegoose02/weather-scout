@@ -37,7 +37,7 @@ clock shows the location's local time.
 
 ## Watch it in a browser
 
-Open **`/channel`** on your server, for example `http://weather.local:8080/channel`.
+Press **📺 TV** in the app's top bar (it opens the channel for the place you're looking at; from Kid mode it opens Rocky Kids), or open **`/channel`** on your server, for example `http://weather.local:8080/channel`.
 
 - Move the mouse to show the controls: pick a theme, go full screen, or copy the TV playlist link.
 - Keys: left and right arrows change the theme, **F** toggles full screen.
