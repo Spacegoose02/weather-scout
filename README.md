@@ -272,6 +272,15 @@ Windows 11 can show a **Weather Scout today** card on the Widgets board, and **`
 is a big-type view for watches and other tiny screens.
 Setup, signing keys and install steps are in [docs/APPS.md](docs/APPS.md).
 
+### Weather Scout Channel (live TV)
+
+**`/channel`** plays a looping, TV-style local forecast with four themes (Retro 90s, Rocky Kids,
+Night, Synthwave): current conditions, alerts, the forecaster's words, the next 12 hours, five days,
+air, sun and moon, and Rocky's Corner, with a crawl along the bottom. Leave it on a spare screen, or
+add `/channel/playlist.m3u` and `/channel/guide.xml` to BingeBandit (Server → Live TV), Jellyfin or
+any IPTV app to get one live channel per theme with a guide. Streams start when someone tunes in and
+stop when nobody is watching. Details, music and settings: [docs/CHANNEL.md](docs/CHANNEL.md).
+
 ## Keys and private data
 
 Nothing secret lives in this repository.

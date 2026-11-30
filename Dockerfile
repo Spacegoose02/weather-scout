@@ -27,6 +27,8 @@ RUN npm ci --omit=dev --workspace server --include-workspace-root=false --no-aud
 
 # ---- runtime ------------------------------------------------------------------
 FROM node:22-alpine
+# FFmpeg turns the weather channel's frames into live TV streams (docs/CHANNEL.md).
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data \
