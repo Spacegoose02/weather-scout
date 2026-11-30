@@ -184,6 +184,9 @@ from free, official data sources.
 - **Your own weather station** (Ecowitt, Ambient Weather, Tempest, or anything that speaks the
   Weather Underground protocol) next to the forecast, and **Home Assistant** sensors over MQTT
   with auto-discovery, or its REST API ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).
+- **Webhooks**: a JSON POST to Home Assistant, Node-RED or any URL on new warnings, your own thresholds (frost,
+  gusts, heat, rain soon, snow, a storm heading your way) and lightning, each sent once and optionally signed
+  ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md#webhooks-warnings-your-own-thresholds-lightning)).
 - **Across the US** (dashboard card): every state under a severe or flood risk today and tomorrow, the
   most dangerous active warnings (tornado emergencies and PDS warnings first), counts by kind, and
   today's storm reports on a small map.

@@ -60,6 +60,7 @@ import { Mrms, registerMrms } from './mrms.js';
 import { getSpaghetti } from './spaghetti.js';
 import { registerWindGrid } from './windgrid.js';
 import { IntlAlerts } from './intlalerts.js';
+import { WebhookService, registerWebhooks } from './webhooks.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -122,7 +123,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const stations = new StationService(cfg, { fetchImpl, log: app.log });
   const lightning = new LightningService(cfg, { fetchImpl, log: app.log, WebSocketImpl });
   // Lightning alerts keep the feeds running even when nobody has the map open.
-  lightning.alertsWanted = () => (push ? push.lightningCount() > 0 : false);
+  const webhooks = new WebhookService(db, { fetchImpl, log: app.log, units: cfg.units });
+  lightning.alertsWanted = () => (push ? push.lightningCount() > 0 : false) || webhooks.lightningCount() > 0;
   await auth.bootstrapAdmin();
 
   await app.register(fastifyCookie, { secret: loadOrCreateSecret(cfg) });
@@ -661,7 +663,12 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     tuning.start();
     email.start(pushAlerts, cfg.push.pollSeconds * 1000, { shelterFor, timeZoneFor });
     school.start();
+    webhooks.start({ getAlerts: pushAlerts, getForecast: pushForecast, getAurora: auroraFor, cellsFor: (place) => stormCells.approaching(place), lightning }, cfg.push.pollSeconds * 1000);
   });
+  // Outbound webhooks (Family & settings › Home Assistant): admin only.
+  registerWebhooks(app, { webhooks, requireAdmin });
+  app.decorate('webhooks', webhooks);
+  app.addHook('onClose', async () => webhooks.stop());
 
   // Saved settings take effect without a restart: restart only what changed.
   settings.onChange((changed) => {
