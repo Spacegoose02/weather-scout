@@ -68,3 +68,67 @@ export function MrmsLegend({ legends }) {
     </div>
   ));
 }
+
+// Hurricane spaghetti: every model's track for each active storm (NHC ATCF).
+const GROUP_STYLE = {
+  official: { color: '#ffffff', weight: 5, opacity: 1, dashArray: null },
+  consensus: { color: '#ff4fd8', weight: 3, opacity: 0.95 },
+  global: { color: '#ffd23f', weight: 2.5, opacity: 0.9 },
+  hurricane: { color: '#4fd1ff', weight: 2.5, opacity: 0.9 },
+  ensemble: { color: '#9aa4b2', weight: 1, opacity: 0.55 },
+};
+export const SPAGHETTI_GROUPS = [
+  ['official', 'NHC official'], ['consensus', 'Consensus'], ['global', 'Global models'], ['hurricane', 'Hurricane models'], ['ensemble', 'GEFS members'],
+];
+
+const hourWord = (tau) => (tau % 24 === 0 ? `day ${tau / 24}` : `${tau} h`);
+
+export function useSpaghettiLayer(mapRef, show, storms) {
+  const [info, setInfo] = useState('');
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !show.spaghetti || !storms?.length) {
+      setInfo('');
+      return undefined;
+    }
+    if (!m.getPane('spaghettiPane')) {
+      const pane = m.createPane('spaghettiPane');
+      pane.style.zIndex = 420; // over the cone, under markers
+    }
+    let cancelled = false;
+    const group = L.layerGroup().addTo(m);
+    Promise.allSettled(storms.map((s) => api(`/api/tropics/${s.id}/models`).then((r) => ({ s, r })))).then((results) => {
+      if (cancelled) return;
+      const words = [];
+      for (const res of results) {
+        if (res.status !== 'fulfilled') continue;
+        const { s, r } = res.value;
+        // Thin members first so the main models draw on top.
+        for (const t of [...r.tracks].reverse()) {
+          const style = GROUP_STYLE[t.group] || GROUP_STYLE.global;
+          const line = L.polyline(t.points.map((p) => [p.lat, p.lon]), { ...style, pane: 'spaghettiPane', interactive: t.group !== 'ensemble' });
+          if (t.group !== 'ensemble') {
+            const last = t.points.at(-1);
+            line.bindTooltip(`${t.name}: ${s.name}, out to ${hourWord(last.tau)}${last.windKt ? `, ${Math.round(last.windKt * 1.15078 / 5) * 5} mph` : ''}`, { sticky: true });
+          }
+          line.addTo(group);
+        }
+        words.push(`${s.name}: ${r.tracks.length} model tracks. ${r.agreement}`);
+      }
+      setInfo(words.join(' '));
+    });
+    return () => {
+      cancelled = true;
+      group.remove();
+    };
+  }, [show.spaghetti, storms]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { info };
+}
+
+export function SpaghettiLegend() {
+  return (
+    <div className="ptype-legend spaghetti-legend" aria-label="Spaghetti model colors">
+      {SPAGHETTI_GROUPS.map(([k, label]) => <span key={k}><i style={{ background: GROUP_STYLE[k].color, height: Math.max(2, GROUP_STYLE[k].weight) }} />{label}</span>)}
+    </div>
+  );
+}

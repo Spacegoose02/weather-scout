@@ -14,6 +14,7 @@ export const LAYER_GROUPS = [
       { id: 'cells', icon: '⛈️', label: 'Storm tracks', note: 'Where each storm on the radar is heading in the next hour' },
       { id: 'ptype', icon: '🌨️', label: 'Rain, snow & ice', note: 'Tints where it is raining, snowing, mixing or freezing (model estimate)' },
       { id: 'storms', icon: '🌀', label: 'Hurricanes & tropical storms' },
+      { id: 'spaghetti', icon: '🍝', label: 'Hurricane spaghetti models', note: 'Every computer model\'s track for each active storm. The tighter the lines, the surer the track' },
     ],
   },
   {
@@ -63,6 +64,7 @@ export const DEFAULT_LAYERS = {
   cells: false,
   ptype: false,
   storms: false,
+  spaghetti: false,
   hail: false,
   rotation: false,
   warnings: true,

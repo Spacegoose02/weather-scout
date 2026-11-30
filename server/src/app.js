@@ -57,6 +57,7 @@ import { BackyardTuning, registerTuning } from './tuning.js';
 import { registerOdds } from './odds.js';
 import { RadarNowcast, registerRadarNowcast } from './radarcast.js';
 import { Mrms, registerMrms } from './mrms.js';
+import { getSpaghetti } from './spaghetti.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -364,6 +365,11 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const activeStorms = () => cache.wrap('tropics', 15 * MIN, () => tropics.getStorms(fetchImpl, { log: app.log }));
   const hurricaneImpacts = new HurricaneImpacts(cache, fetchImpl, { storms: activeStorms, log: app.log });
   app.get('/api/tropics', async () => activeStorms());
+  // Spaghetti models: every forecast track for one active storm (NHC ATCF a-deck).
+  app.get('/api/tropics/:id/models', async (req) => {
+    const id = String(req.params.id || '').toLowerCase();
+    return cache.wrap(`spaghetti:${id}`, 20 * MIN, () => getSpaghetti(id, fetchImpl));
+  });
   app.get('/api/buoys', { schema: boxSchema }, async (req) => {
     const q = req.query;
     const units = q.units || cfg.units;

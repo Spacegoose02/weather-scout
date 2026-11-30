@@ -4,7 +4,7 @@
 // "radar,warnings,cams". Blank means the built-in defaults; "none" means all off.
 export const MAP_LAYER_IDS = [
   'radar', 'satellite', 'lightning', 'cells', 'ptype', 'storms',
-  'hail', 'rotation',
+  'spaghetti', 'hail', 'rotation',
   'warnings', 'watches', 'advisories',
   'reports', 'fires', 'gauges', 'smoke', 'sensors',
   'buoys', 'tides',

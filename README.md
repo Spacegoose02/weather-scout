@@ -49,6 +49,9 @@ from free, official data sources.
 - **Hurricanes & ocean**: active storms from the National Hurricane Center with forecast cones and
   tracks on the map, NOAA buoys (waves, water temperature, wind), and today's tides when you're near
   the coast.
+  The 🍝 *Hurricane spaghetti models* map layer draws every forecast track for each active storm from the NHC's
+  public ATCF guidance: the official forecast, consensus, GFS, ECMWF, UKMET, Canadian, the hurricane models (HAFS,
+  HWRF, HMON) and the GEFS ensemble members, with a line on how far apart the models are at day 3 and day 5.
 - **Ocean** (in Learn & Explore, made for kids with a grown-up view too): the latest ocean discoveries from NOAA Ocean
   Exploration, Schmidt Ocean Institute, MBARI and ScienceDaily, with kid-sized summaries, topic tags, "wow
   word" meanings and read-aloud (and "Rocky, explain it!" when the AI helper is on); a creature of the week

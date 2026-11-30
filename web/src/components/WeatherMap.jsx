@@ -16,7 +16,7 @@ import { useHazardLayers } from './map/hazardLayers.js';
 import { prefersLessMotion } from '../a11y.js';
 import { useStormLayers } from './map/stormLayers.js';
 import { useAirLayers } from './map/airLayers.js';
-import { useMrmsLayers, MrmsLegend } from './map/proLayers.jsx';
+import { useMrmsLayers, MrmsLegend, useSpaghettiLayer, SpaghettiLegend } from './map/proLayers.jsx';
 import { AQI_LEVELS } from '../../../shared/aqi.js';
 import { PTYPES } from '../../../shared/stormcells.js';
 import { legendFor, productGroups, shortName } from './map/radarGuide.js';
@@ -506,6 +506,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
   const stormLayers = useStormLayers(map, show, [center.lat, center.lon]);
   const airLayers = useAirLayers(map, show, [center.lat, center.lon]);
   const mrmsLayers = useMrmsLayers(map, show, [frames.length]);
+  const spaghetti = useSpaghettiLayer(map, show, storms);
 
   // Reload cameras when the layer or a state is switched; buoys and tides when switched on.
   const camsOffKey = show.camsOff.join(',');
@@ -711,6 +712,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
         {show.ptype && stormLayers.counts && <PtypeLegend />}
         {(show.smoke || show.sensors) && <AqiLegend />}
         <MrmsLegend legends={mrmsLayers.legends} />
+        {show.spaghetti && storms?.length > 0 && <SpaghettiLegend />}
         {full && product?.note && <span className="radar-note">{product.note}{outlook?.features && outlookDay ? ` · SPC Day ${outlookDay} outlook: ${outlook.features.length ? [...new Set(outlook.features.map((f) => f.properties.name))].join(', ') : 'no severe risk'}` : ''}</span>}
       </div>
       {siteEmpty && (
@@ -734,6 +736,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
           {stormLayers.info && ` · ${stormLayers.info}`}
           {airLayers.info && ` · ${airLayers.info}`}
           {mrmsLayers.info && ` · ${mrmsLayers.info}`}
+          {spaghetti.info && ` · ${spaghetti.info}`}
           {show.cams && camInfo && ` · ${camInfo}`}
           {webcamsOn.current && webcamInfo && ` · ${webcamInfo}`}
         </span>
