@@ -9,6 +9,55 @@ import { cleanRules, evaluateRules, anyRule } from '../../shared/thresholds.js';
 
 export const LEVELS = ['warning', 'watch', 'advisory'];
 const MAX_SUBSCRIPTIONS = 200;
+export const MAX_ALSO_PLACES = 4;
+// A "wherever I am" place older than this is not used: the phone may be far away by now.
+export const FOLLOW_FRESH_MS = 24 * 3600_000;
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+const validPlace = (p) => {
+  const lat = round2(p?.lat);
+  const lon = round2(p?.lon);
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, name: String(p?.name || '').slice(0, 80) } : null;
+};
+// Rough miles between two places, enough to tell "the same town" apart.
+const milesApart = (a, b) => {
+  const dLat = (a.lat - b.lat) * 69;
+  const dLon = (a.lon - b.lon) * 69 * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot(dLat, dLon);
+};
+
+export function cleanAlsoPlaces(list, main) {
+  const out = [];
+  for (const p of Array.isArray(list) ? list : []) {
+    const v = validPlace(p);
+    if (!v) continue;
+    if (main && v.lat === main.lat && v.lon === main.lon) continue;
+    if (out.some((o) => o.lat === v.lat && o.lon === v.lon)) continue;
+    out.push(v);
+    if (out.length === MAX_ALSO_PLACES) break;
+  }
+  return out;
+}
+
+// Every place a device gets NWS alerts for: its own place, the extra places and,
+// with follow me on, where the device last said it was (if fresh and not already covered).
+export function alertTargets(row, now = Date.now()) {
+  const main = { lat: row.lat, lon: row.lon, name: row.place_name || '', kind: 'place' };
+  const targets = [main];
+  let also = [];
+  try {
+    also = row.also_places ? JSON.parse(row.also_places) : [];
+  } catch {
+    also = [];
+  }
+  for (const p of also) targets.push({ ...p, kind: 'also' });
+  if (row.follow && row.follow_lat != null && row.follow_at && now - row.follow_at < FOLLOW_FRESH_MS) {
+    const here = { lat: row.follow_lat, lon: row.follow_lon, name: row.follow_name || '', kind: 'here' };
+    if (!targets.some((t) => milesApart(t, here) < 3)) targets.push(here);
+  }
+  return targets;
+}
+
+export const targetLabel = (t) => (t.kind === 'here' ? (t.name ? `where you are (near ${t.name})` : 'where you are') : t.name);
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 // A briefing that could not go out on time (server down) is still sent up to
 // this long after the chosen time, and skipped after that.
@@ -132,7 +181,7 @@ export class PushService {
     return this.vapid.publicKey;
   }
 
-  subscribe({ subscription, place, levels, briefingTime, lightningMiles, rules, units }, userId = null) {
+  subscribe({ subscription, place, levels, briefingTime, lightningMiles, rules, units, alsoPlaces, follow, here }, userId = null) {
     const { endpoint, keys } = subscription || {};
     if (!/^https:\/\//.test(endpoint || '') || !keys?.p256dh || !keys?.auth) throw Object.assign(new Error('That is not a valid push subscription.'), { statusCode: 400 });
     const lv = (levels || ['warning']).filter((l) => LEVELS.includes(l));
@@ -145,28 +194,55 @@ export class PushService {
     const lon = Math.round(Number(place?.lon) * 100) / 100;
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw Object.assign(new Error('Pick a place for alerts.'), { statusCode: 400 });
     const name = String(place?.name || '').slice(0, 80);
+    const also = cleanAlsoPlaces(alsoPlaces, { lat, lon });
+    const followOn = follow ? 1 : 0;
+    const herePlace = followOn ? validPlace(here) : null;
     const exists = this.db.prepare('SELECT 1 FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
     if (!exists && this.count() >= MAX_SUBSCRIPTIONS) throw Object.assign(new Error('This server has too many devices signed up for alerts.'), { statusCode: 429 });
     // Changing the place or time clears the stored offset and "sent today" mark,
     // so a new time later today still gets its briefing.
     this.db.prepare(`
-      INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_id, lat, lon, place_name, levels, briefing_time, lightning_miles, rules)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_id, lat, lon, place_name, levels, briefing_time, lightning_miles, rules, also_places, follow)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, user_id = excluded.user_id,
         utc_offset = CASE WHEN lat = excluded.lat AND lon = excluded.lon THEN utc_offset ELSE NULL END,
         briefing_sent = CASE WHEN briefing_time IS excluded.briefing_time AND lat = excluded.lat AND lon = excluded.lon THEN briefing_sent ELSE NULL END,
         lightning_alert_at = CASE WHEN lat = excluded.lat AND lon = excluded.lon AND lightning_miles IS excluded.lightning_miles THEN lightning_alert_at ELSE NULL END,
         lat = excluded.lat, lon = excluded.lon, place_name = excluded.place_name, levels = excluded.levels, briefing_time = excluded.briefing_time,
-        lightning_miles = excluded.lightning_miles, rules = excluded.rules
-    `).run(endpoint, keys.p256dh, keys.auth, userId, lat, lon, name, JSON.stringify(lv), briefing, lightning, personal ? JSON.stringify(personal) : null);
+        lightning_miles = excluded.lightning_miles, rules = excluded.rules, also_places = excluded.also_places, follow = excluded.follow,
+        follow_lat = CASE WHEN excluded.follow = 1 THEN follow_lat ELSE NULL END, follow_lon = CASE WHEN excluded.follow = 1 THEN follow_lon ELSE NULL END,
+        follow_name = CASE WHEN excluded.follow = 1 THEN follow_name ELSE NULL END, follow_at = CASE WHEN excluded.follow = 1 THEN follow_at ELSE NULL END
+    `).run(endpoint, keys.p256dh, keys.auth, userId, lat, lon, name, JSON.stringify(lv), briefing, lightning, personal ? JSON.stringify(personal) : null, also.length ? JSON.stringify(also) : null, followOn);
+    if (herePlace) this.setLocation(endpoint, herePlace);
     return this.status(endpoint);
   }
 
+  // Follow me: the device says where it is now. Ignored unless follow me is on.
+  setLocation(endpoint, place, now = Date.now()) {
+    const p = validPlace(place);
+    if (!p) throw Object.assign(new Error('That is not a place.'), { statusCode: 400 });
+    const row = this.db.prepare('SELECT follow FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
+    if (!row) throw Object.assign(new Error('This device is not signed up for alerts.'), { statusCode: 404 });
+    if (!row.follow) return { ...this.status(endpoint), updated: false };
+    this.db.prepare('UPDATE push_subscriptions SET follow_lat = ?, follow_lon = ?, follow_name = ?, follow_at = ? WHERE endpoint = ?').run(p.lat, p.lon, p.name || null, now, endpoint);
+    return { ...this.status(endpoint), updated: true };
+  }
+
   status(endpoint) {
-    const r = this.db.prepare('SELECT lat, lon, place_name, levels, last_sent_at, briefing_time, lightning_miles, rules FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
-    return r
-      ? { subscribed: true, place: { lat: r.lat, lon: r.lon, name: r.place_name }, levels: JSON.parse(r.levels), lastSentAt: r.last_sent_at, briefingTime: r.briefing_time || null, lightningMiles: r.lightning_miles || null, rules: parseRules(r.rules) }
-      : { subscribed: false };
+    const r = this.db.prepare('SELECT lat, lon, place_name, levels, last_sent_at, briefing_time, lightning_miles, rules, also_places, follow, follow_lat, follow_lon, follow_name, follow_at FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
+    if (!r) return { subscribed: false };
+    let also = [];
+    try {
+      also = r.also_places ? JSON.parse(r.also_places) : [];
+    } catch {
+      also = [];
+    }
+    return {
+      subscribed: true, place: { lat: r.lat, lon: r.lon, name: r.place_name }, levels: JSON.parse(r.levels), lastSentAt: r.last_sent_at,
+      briefingTime: r.briefing_time || null, lightningMiles: r.lightning_miles || null, rules: parseRules(r.rules),
+      alsoPlaces: also, follow: !!r.follow,
+      here: r.follow && r.follow_lat != null ? { lat: r.follow_lat, lon: r.follow_lon, name: r.follow_name || '', at: r.follow_at ? new Date(r.follow_at).toISOString() : null } : null,
+    };
   }
 
   unsubscribe(endpoint) {
@@ -219,19 +295,23 @@ export class PushService {
     return { ok, briefing: b };
   }
 
-  // One pass: fetch alerts once per subscribed place and send anything new.
-  async check(getAlerts) {
+  // One pass: fetch alerts once per place (each device's place, its extra places and,
+  // with follow me, where it is now) and send anything new. An alert covering two of
+  // a device's places goes out once.
+  async check(getAlerts, now = Date.now()) {
     const rows = this.db.prepare('SELECT * FROM push_subscriptions').all();
     const places = new Map();
     for (const r of rows) {
-      const k = `${r.lat},${r.lon}`;
-      if (!places.has(k)) places.set(k, []);
-      places.get(k).push(r);
+      for (const t of alertTargets(r, now)) {
+        const k = `${t.lat},${t.lon}`;
+        if (!places.has(k)) places.set(k, []);
+        places.get(k).push({ sub: r, target: t });
+      }
     }
     const sentBefore = this.db.prepare('SELECT 1 FROM push_sent WHERE subscription_id = ? AND alert_id = ?');
     const markSent = this.db.prepare('INSERT OR IGNORE INTO push_sent (subscription_id, alert_id) VALUES (?, ?)');
     let sent = 0;
-    for (const [k, subs] of places) {
+    for (const [k, list] of places) {
       const [lat, lon] = k.split(',').map(Number);
       let alerts;
       try {
@@ -240,12 +320,14 @@ export class PushService {
         this.log.warn?.({ err: err.message, place: k }, 'push: could not fetch alerts');
         continue;
       }
-      for (const sub of subs) {
+      for (const { sub, target } of list) {
         const levels = JSON.parse(sub.levels);
         for (const a of alerts) {
           if (!a.id || !levels.includes(alertLevel(a)) || sentBefore.get(sub.id, a.id)) continue;
           markSent.run(sub.id, a.id);
-          if (await this.deliver(sub, alertPayload(a, sub.place_name, this.shelterFor?.(a) || ''))) sent++;
+          // The family shelter spot only makes sense at home or wherever the phone is now.
+          const shelter = target.kind === 'also' ? '' : this.shelterFor?.(a) || '';
+          if (await this.deliver(sub, alertPayload(a, targetLabel(target), shelter))) sent++;
         }
       }
     }

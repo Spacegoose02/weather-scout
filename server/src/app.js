@@ -564,8 +564,19 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   app.get('/api/push/key', async (req, reply) => (push ? { publicKey: push.publicKey, levels: LEVELS } : pushOff(reply)));
   app.post('/api/push/status', { schema: { body: subSchema } }, async (req, reply) => (push ? push.status(req.body.endpoint) : pushOff(reply)));
   app.post('/api/push/subscribe', {
-    schema: { body: { type: 'object', required: ['subscription', 'place'], properties: { subscription: { type: 'object' }, place: { type: 'object' }, levels: { type: 'array', items: { type: 'string' }, maxItems: 3 }, briefingTime: { type: ['string', 'null'], maxLength: 5 }, lightningMiles: { type: ['integer', 'null'], minimum: 0, maximum: 100 }, rules: { type: ['object', 'null'] }, units: { type: 'string', enum: ['imperial', 'metric'] } } } },
-  }, async (req, reply) => (push ? reply.code(201).send(push.subscribe(req.body, req.user?.id ?? null)) : pushOff(reply)));
+    schema: { body: { type: 'object', required: ['subscription', 'place'], properties: { subscription: { type: 'object' }, place: { type: 'object' }, levels: { type: 'array', items: { type: 'string' }, maxItems: 3 }, briefingTime: { type: ['string', 'null'], maxLength: 5 }, lightningMiles: { type: ['integer', 'null'], minimum: 0, maximum: 100 }, rules: { type: ['object', 'null'] }, units: { type: 'string', enum: ['imperial', 'metric'] }, alsoPlaces: { type: 'array', maxItems: 10, items: { type: 'object' } }, follow: { type: 'boolean' }, here: { type: ['object', 'null'] } } } },
+  }, async (req, reply) => (push ? reply.code(201).send(push.subscribe({ ...req.body, here: req.body.here ? await nameHere(req.body.here) : null }, req.user?.id ?? null)) : pushOff(reply)));
+  // Follow me: the app (web or Android) reports where the device is when it opens.
+  // Body: { endpoint, lat, lon }. Named from the NWS (US) when it can be.
+  const nameHere = async (p) => {
+    if (p.name) return p;
+    const l = loc({ lat: Number(p.lat), lon: Number(p.lon) });
+    const g = await settle(cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })));
+    return { ...p, name: g?.name || '' };
+  };
+  app.post('/api/push/location', {
+    schema: { body: { type: 'object', required: ['endpoint', 'lat', 'lon'], properties: { endpoint: { type: 'string', maxLength: 2000 }, lat: { type: 'number', minimum: -90, maximum: 90 }, lon: { type: 'number', minimum: -180, maximum: 180 }, name: { type: 'string', maxLength: 80 } } } },
+  }, async (req, reply) => (push ? push.setLocation(req.body.endpoint, await nameHere(req.body)) : pushOff(reply)));
   app.post('/api/push/unsubscribe', { schema: { body: subSchema } }, async (req, reply) => (push ? { ok: push.unsubscribe(req.body.endpoint) } : pushOff(reply)));
   app.post('/api/push/test', {
     schema: { body: subSchema },

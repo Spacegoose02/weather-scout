@@ -26,6 +26,8 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
   const [boltPush, setBoltPush] = useState(false);
   const ruleUnits = units === 'metric' ? 'metric' : 'imperial';
   const [rules, setRules] = useState(() => ({ units: ruleUnits, rain: false, freeze: null, gust: null, heat: null, snow: false, aurora: false, cell: false, nice: false, snowday: false, school: false, quiet: true }));
+  const [also, setAlso] = useState([]); // keys ("lat,lon") of extra places
+  const [follow, setFollow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -43,6 +45,8 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
         if (s.briefingTime) setBriefingTime(s.briefingTime);
         setBoltPush(!!s.lightningMiles);
         if (s.rules) setRules(s.rules);
+        setAlso((s.alsoPlaces || []).map(placeKey));
+        setFollow(!!s.follow);
         if (s.lightningMiles && onLightningMiles && s.lightningMiles !== lightningMiles) onLightningMiles(s.lightningMiles);
         const i = places.findIndex((p) => Math.abs(p.lat - s.place.lat) < 0.01 && Math.abs(p.lon - s.place.lon) < 0.01);
         if (i >= 0) setPlaceIdx(i);
@@ -64,8 +68,11 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
     }
   };
 
+  const others = places.filter((_, i) => i !== placeIdx);
+  const alsoList = others.filter((p) => also.includes(placeKey(p))).slice(0, 4).map(({ lat, lon, name }) => ({ lat, lon, name }));
+  const toggleAlso = (p) => setAlso((a) => (a.includes(placeKey(p)) ? a.filter((k) => k !== placeKey(p)) : [...a, placeKey(p)]));
   const save = () => run(
-    async () => setStatus(await enablePush({ place: places[placeIdx], levels, briefingTime: briefing ? briefingTime : null, lightningMiles: boltPush && lightningMiles ? lightningMiles : null, rules: anyRule(rules) ? rules : null, units: rules.units })),
+    async () => setStatus(await enablePush({ place: places[placeIdx], levels, briefingTime: briefing ? briefingTime : null, lightningMiles: boltPush && lightningMiles ? lightningMiles : null, rules: anyRule(rules) ? rules : null, units: rules.units, alsoPlaces: alsoList, follow })),
     levels.length || boltPush || anyRule(rules) ? 'Alerts are on for this device.' : "Rocky's morning briefing is on for this device.",
   );
   const off = () => run(async () => { await disablePush(); setStatus({ subscribed: false }); }, 'Alerts are off for this device.');
@@ -110,6 +117,20 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
             </select>
           </label>
           <fieldset>
+            <legend>Also alert me for</legend>
+            <label className="check">
+              <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+              <span><strong>📍 Wherever this device is</strong> <span className="tile-note">Weather service alerts for where you are now, updated each time you open Weather Scout. Your browser asks to share your location once.</span></span>
+            </label>
+            {others.map((p) => (
+              <label key={placeKey(p)} className="check">
+                <input type="checkbox" checked={also.includes(placeKey(p))} disabled={!also.includes(placeKey(p)) && alsoList.length >= 4} onChange={() => toggleAlso(p)} />
+                <span><strong>{p.name}</strong> <span className="tile-note">Warnings, watches and advisories you pick below</span></span>
+              </label>
+            ))}
+            {!others.length && <p className="hint">Search for another place (school, Grandma's, the cabin) and it shows up here, so you can get its alerts too, up to 4.</p>}
+          </fieldset>
+          <fieldset>
             <legend>Send me</legend>
             {KINDS.map(([k, label, note]) => (
               <label key={k} className="check">
@@ -147,7 +168,7 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
             {status.subscribed && status.briefingTime && <button className="ghost" onClick={testBriefing} disabled={busy}>Try the briefing</button>}
             {status.subscribed && <button className="link danger" onClick={off} disabled={busy}>Turn off</button>}
           </div>
-          {status.subscribed && <p className="hint">On for <strong>{status.place.name || 'your place'}</strong>{status.briefingTime ? `, briefing at ${status.briefingTime} local time` : ''}{status.lastSentAt ? `, last notification sent ${new Date(`${status.lastSentAt}Z`).toLocaleString()}` : ''}.</p>}
+          {status.subscribed && <p className="hint">On for <strong>{[status.place.name || 'your place', ...(status.alsoPlaces || []).map((p) => p.name)].join(', ')}</strong>{status.follow ? (status.here ? ` and where you are (${status.here.name || 'last checked'}${status.here.at ? `, ${new Date(status.here.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''})` : ' and where you are') : ''}{status.briefingTime ? `, briefing at ${status.briefingTime} local time` : ''}{status.lastSentAt ? `, last notification sent ${new Date(`${status.lastSentAt}Z`).toLocaleString()}` : ''}.</p>}
         </div>
       )}
       {msg && <p className="ok-text" role="status">{msg}</p>}
@@ -206,6 +227,8 @@ function PersonalAlerts({ rules, onChange }) {
     </fieldset>
   );
 }
+
+const placeKey = (p) => `${Number(p.lat).toFixed(2)},${Number(p.lon).toFixed(2)}`;
 
 function dedupe(list) {
   const seen = new Set();

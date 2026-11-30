@@ -136,6 +136,11 @@ from free, official data sources.
 - **Severe weather alerts on your phone**: tap 🔔 to get a push notification when the NWS issues a
   warning, watch or advisory for your place, even with the app closed. Needs an https address
   (behind your reverse proxy); on iPhone, add Weather Scout to the Home Screen first.
+  Each device can also get alerts for up to 4 more places (school, Grandma's) and, with 📍 *Wherever this device is*,
+  for where the phone is right now: the app reports its location each time it opens (at most every 15 minutes,
+  only when location is already allowed), and a location older than a day is not used. An alert that covers two of
+  your places is sent once. Apps can report a location with `POST /api/push/location` and
+  `{ endpoint, lat, lon }` (the device's push endpoint).
 - **Personal alerts** (in 🔔 alerts, per device): rain or snow starting in the next hour, frost or freeze
   tonight, strong gusts, dangerous heat, snow on the way, the northern lights and a strong storm on the radar heading your way, each with your own
   number (for example gusts at 40 mph or a low at or below 32°F). Each one is sent once, and quiet hours
