@@ -56,6 +56,7 @@ import { AirSensorService, registerAirSensors } from './airsensors.js';
 import { BackyardTuning, registerTuning } from './tuning.js';
 import { registerOdds } from './odds.js';
 import { RadarNowcast, registerRadarNowcast } from './radarcast.js';
+import { Mrms, registerMrms } from './mrms.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -499,6 +500,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerFeedHealth(app, { health: feedHealth, extra: () => ({ keys: { airnow: !!cfg.env.AIRNOW_API_KEY, purpleair: !!cfg.env.PURPLEAIR_API_KEY, pollen: !!cfg.env.GOOGLE_POLLEN_API_KEY } }) });
   const nowcast = new RadarNowcast(cache, fetchImpl, { log: app.log });
   registerRadarNowcast(app, { nowcast, latLonSchema, loc });
+  // Hail swaths and rotation tracks (NOAA MRMS).
+  registerMrms(app, { mrms: new Mrms({ fetchImpl, cache, log: app.log }), latLonSchema, loc });
   // Northern lights tonight (NOAA SWPC Kp forecast and OVATION), with tonight's clouds.
   const aurora = new AuroraService(cache, fetchImpl);
   const auroraFor = (l, fc) => aurora.outlook(l, fc);

@@ -17,6 +17,13 @@ export const LAYER_GROUPS = [
     ],
   },
   {
+    title: 'After the storm',
+    layers: [
+      { id: 'hail', icon: '🧊', label: 'Hail swaths', note: 'The biggest hail the radars saw in the last 24 hours (NOAA MRMS)' },
+      { id: 'rotation', icon: '🌪️', label: 'Rotation tracks', note: 'Where storms spun in the last 24 hours. Not proof of a tornado (NOAA MRMS)' },
+    ],
+  },
+  {
     title: 'Warnings & alerts',
     layers: [
       { id: 'warnings', icon: '🟥', label: 'Warnings', note: 'Act now: tornado, flood, severe storm' },
@@ -56,6 +63,8 @@ export const DEFAULT_LAYERS = {
   cells: false,
   ptype: false,
   storms: false,
+  hail: false,
+  rotation: false,
   warnings: true,
   watches: true,
   advisories: true,

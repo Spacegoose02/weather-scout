@@ -84,6 +84,10 @@ from free, official data sources.
   arrives. The map draws each storm's next hour as a dotted track, and a 🌨️ **Rain, snow & ice** layer tints
   where it is raining, snowing, mixing or freezing. Turn on ⛈️ *Storm heading your way* in alerts for a push
   when a strong storm is about an hour out.
+- **Hail swaths and rotation tracks**: NOAA's MRMS hail size (MESH) and low-level rotation tracks for the last 24 hours,
+  as 🧊 and 🌪️ map layers over the lower 48, and a 🧊 *Hail & rotation* dashboard card that answers "did hail hit here?"
+  (the biggest hail within 2 miles, with its size as a coin or ball). Read straight from `mrms.ncep.noaa.gov` (GRIB2,
+  no key); needs outbound access to that host.
 - **Winter & travel**: a ❄️ *Winter & roads* card with snow in the next 24 and 48 hours, when roads
   could ice over (freezing rain, or wet roads refreezing) and a rough snow day or delay chance for the
   next school morning. A 🚗 *Trip forecast* card shows the weather along a drive at the time you'll be
