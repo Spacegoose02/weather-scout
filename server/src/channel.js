@@ -23,11 +23,13 @@ import { Frame } from '../../shared/channel/raster.js';
 import { renderFrame, WIDTH, HEIGHT, plain } from '../../shared/channel/show.js';
 import { THEMES, THEME_IDS } from '../../shared/channel/themes.js';
 import { decodePng } from './channel/png.js';
+import { buildBasemap } from './channel/radar.js';
+import zlib from 'node:zlib';
 
 const MIN = 60_000;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHARED = path.resolve(HERE, '../../shared/channel');
-const SCRIPTS = new Set(['show.js', 'raster.js', 'icons.js', 'themes.js', 'fonts.js']);
+const SCRIPTS = new Set(['show.js', 'raster.js', 'icons.js', 'themes.js', 'fonts.js', 'radar.js']);
 const MUSIC = /\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i;
 
 // ---- the data the show draws ---------------------------------------------------
@@ -61,7 +63,7 @@ export function periodsFromDaily(daily = [], units = {}) {
 }
 
 /** Trim the app's weather down to what the channel shows. */
-export function channelPayload({ location, forecast: fc, alerts = [], air = null, text = null, kid = null, moon = null }) {
+export function channelPayload({ location, forecast: fc, alerts = [], air = null, text = null, kid = null, moon = null, radar = null, cells = null, lightning = null, outlook = null }) {
   const nws = text?.available ? text.periods : [];
   const periods = nws.length
     ? nws.slice(0, 6).map((p) => ({ name: p.name, text: p.detailed || p.short, icon: iconFromText(p.short || p.detailed), isDay: p.isDaytime }))
@@ -83,6 +85,22 @@ export function channelPayload({ location, forecast: fc, alerts = [], air = null
       playground: kid.playground ? { rating: kid.playground.rating, label: kid.playground.label, reasons: kid.playground.reasons || [] } : null,
       checklist: (kid.checklist || []).map((c) => ({ label: c.label })),
     } : null,
+    radar: radar || null,
+    cells: cells ? cells.map((c) => ({
+      lat: c.lat,
+      lon: c.lon,
+      level: c.level,
+      dbz: c.dbz ?? null,
+      hailIn: c.hailIn ?? null,
+      mph: c.mph ?? null,
+      moving: c.moving || null,
+      dir: c.dir || null,
+      miles: c.miles ?? null,
+      eta: c.threat ? c.threat.eta : null,
+      track: (c.track || []).map((p) => ({ min: p.min, lat: p.lat, lon: p.lon })),
+    })) : null,
+    lightning: lightning || null,
+    outlook: outlook || null,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -135,7 +153,9 @@ export class ChannelStreamer {
    * getData() resolves to the show's data for the home location. spawnImpl is
    * for tests. Streams are written under dir (one folder per theme).
    */
-  constructor({ cfg, getData, log, spawnImpl = spawn, dir, rocky = null }) {
+  constructor({ cfg, getData, log, spawnImpl = spawn, dir, rocky = null, getMap = null }) {
+    this.getMap = getMap;
+    this.map = null;
     this.cfg = cfg;
     this.getData = getData;
     this.log = log;
@@ -163,6 +183,10 @@ export class ChannelStreamer {
     try {
       this.data = await this.getData();
       this.dataAt = Date.now();
+      const r = this.data?.radar;
+      if (r && this.getMap) {
+        this.getMap(r.box, r.map).then((m) => { this.map = m; }).catch(() => { this.map = null; });
+      }
     } catch (err) {
       this.log?.warn({ err: err.message }, 'channel: could not refresh the weather');
       this.dataAt = Date.now() - 4 * MIN; // try again in a minute
@@ -275,7 +299,7 @@ export class ChannelStreamer {
       }
       const at = t0 + (s.frame * 1000) / fps;
       if (Date.now() - this.dataAt > 5 * MIN) this.refresh();
-      renderFrame({ frame, data: this.data, theme: s.theme, t: at, now: new Date(at), rocky: this.rocky });
+      renderFrame({ frame, data: this.data, theme: s.theme, t: at, now: new Date(at), rocky: this.rocky, map: this.map });
       s.frame++;
       // Copy: the frame is drawn again before FFmpeg may have read this one.
       const buf = Buffer.allocUnsafe(frame.data.byteLength);
@@ -327,14 +351,31 @@ export class ChannelStreamer {
  * channelData(query) resolves to the show's data (channelPayload) for the home
  * location, or for query.lat/lon. checkKey(header) validates an app key.
  */
-export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, spawnImpl }) {
+export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, spawnImpl, fetchImpl = fetch }) {
   let rocky = null;
   try {
     if (rockyFile) rocky = decodePng(fs.readFileSync(rockyFile));
   } catch (err) {
     app.log.warn({ err: err.message }, 'channel: could not read Rocky');
   }
-  const streamer = new ChannelStreamer({ cfg, getData: () => channelData({}), log: app.log, spawnImpl, rocky });
+  // The street map under the radar, made once per area and kept on disk. A
+  // failure is remembered for 10 minutes so a missing map doesn't retry every frame.
+  const maps = new Map();
+  const getMap = (box, size) => {
+    const k = `${box.west},${box.south},${box.east},${box.north},${size.width}x${size.height}`;
+    const hit = maps.get(k);
+    if (hit && !(hit.failed && Date.now() - hit.failed > 10 * MIN)) return hit.promise;
+    const entry = {};
+    entry.promise = buildBasemap(box, size.width, size.height, { fetchImpl, ffmpeg: cfg.channel.ffmpeg, cacheDir: path.join(cfg.dataDir, 'channel-cache'), log: app.log })
+      .catch((err) => {
+        entry.failed = Date.now();
+        app.log.warn({ err: err.message }, 'channel: no street map for the radar');
+        throw err;
+      });
+    maps.set(k, entry);
+    return entry.promise;
+  };
+  const streamer = new ChannelStreamer({ cfg, getData: () => channelData({}), log: app.log, spawnImpl, rocky, getMap });
   app.addHook('onClose', async () => streamer.close());
   app.decorate('channel', streamer);
 
@@ -384,6 +425,23 @@ export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, sp
     const { file } = req.params;
     if (!SCRIPTS.has(file)) return reply.code(404).send({ error: 'Not found.' });
     return reply.header('cache-control', 'public, max-age=300').type('text/javascript; charset=utf-8').send(fs.readFileSync(path.join(SHARED, file)));
+  });
+
+  // The radar's street map as raw RGBA pixels (gzip), for the browser page.
+  app.get('/channel/radar-map.bin', { preHandler: guard, schema: { querystring: latLon } }, async (req, reply) => {
+    const data = await channelData(req.query);
+    if (!data.radar) return reply.code(404).send({ error: 'No radar for this place.' });
+    try {
+      const m = await getMap(data.radar.box, data.radar.map);
+      return reply
+        .header('cache-control', 'private, max-age=3600')
+        .header('content-encoding', 'gzip')
+        .header('x-map-size', `${m.width}x${m.height}`)
+        .type('application/octet-stream')
+        .send(zlib.gzipSync(Buffer.from(m.data.buffer, m.data.byteOffset, m.data.byteLength), { level: 6 }));
+    } catch {
+      return reply.code(503).send({ error: 'The street map could not be loaded.' });
+    }
   });
 
   app.get('/channel/data.json', { preHandler: guard, schema: { querystring: latLon } }, async (req) => channelData(req.query));

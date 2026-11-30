@@ -1,5 +1,5 @@
 // The channel's looks. A theme sets the colours, the font, how a panel is drawn
-// and what sits behind everything. All four are Weather Scout's own designs.
+// and what sits behind everything. All of them are Weather Scout's own designs.
 
 const W = 1280;
 const HORIZON = 482;
@@ -68,6 +68,8 @@ export const THEMES = {
     text: '#17305e',
     dim: '#4f6b94',
     heading: '#6f42c1',
+    headerText: '#ffffff',
+    headerDim: '#fff3d6',
     title: '#ffffff',
     accent: '#ff8a1f',
     hi: '#e8590c',
@@ -224,6 +226,210 @@ export const THEMES = {
     },
     label(f, x, y, w, h, alert) {
       f.gradient(x, y + 3, w, h - 3, alert ? [[0, '#ff5c7a'], [1, '#b0003a']] : [[0, '#5ff6ff'], [1, '#ff4fd8']], true);
+    },
+  },
+
+  amber: {
+    id: 'amber',
+    name: 'Amber Terminal',
+    blurb: 'Glowing amber text on a black screen, like an old computer terminal.',
+    font: 'mono',
+    shadow: '#ff9d0040',
+    text: '#ffb347',
+    dim: '#c07a1f',
+    heading: '#ffd27a',
+    title: '#ffd27a',
+    accent: '#ffb347',
+    hi: '#ffd27a',
+    lo: '#d98a2b',
+    good: '#ffd27a',
+    warn: '#ffb347',
+    bad: '#ff6a3d',
+    chart: '#ffd27a',
+    bars: '#b36b12',
+    crawlText: '#ffb347',
+    labelText: '#120800',
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#0d0700'], [0.5, '#140b02'], [1, '#0a0500']]);
+    },
+    animate(f, t) {
+      // Scan lines, and a soft bright band rolling down the screen.
+      const band = ((t / 18) % (H + 200)) - 100;
+      f.gradient(0, band - 60, W, 120, [[0, '#ffb34700'], [0.5, '#ffb3470d'], [1, '#ffb34700']]);
+    },
+    after(f) {
+      for (let y = 0; y < H; y += 3) f.rect(0, y, W, 1, '#00000038');
+    },
+    header(f) {
+      f.rect(0, 94, W, 2, '#ffb34799');
+      f.rect(0, 98, W, 1, '#ffb34744');
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x, y, w, h, '#ffb3470a');
+      f.rect(x, y, w, 2, '#ffb347aa');
+      f.rect(x, y + h - 2, w, 2, '#ffb347aa');
+      f.rect(x, y, 2, h, '#ffb347aa');
+      f.rect(x + w - 2, y, 2, h, '#ffb347aa');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#140b02');
+      f.rect(0, y, W, 2, '#ffb347aa');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 2, w, h - 2, alert ? '#ff6a3d' : '#ffb347');
+    },
+  },
+
+  ocean: {
+    id: 'ocean',
+    name: 'Deep Ocean',
+    blurb: 'Sunbeams and bubbles drifting up through deep blue water.',
+    font: 'sans',
+    shadow: '#00142888',
+    text: '#eafcff',
+    dim: '#9fd8e6',
+    heading: '#6ff0e0',
+    title: '#ffffff',
+    accent: '#3fe0c5',
+    hi: '#ffc078',
+    lo: '#74e0ff',
+    good: '#63e6be',
+    warn: '#ffd43b',
+    bad: '#ff6b6b',
+    chart: '#6ff0e0',
+    bars: '#1c7ed6',
+    crawlText: '#eafcff',
+    labelText: '#00222b',
+    rounded: 18,
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#0f6d8c'], [0.45, '#0a3f66'], [1, '#04162e']]);
+      // Light shafts from the surface.
+      for (let i = 0; i < 6; i++) {
+        const x = 120 + i * 210 + hash(i) * 60;
+        f.polygon([[x, 0], [x + 70, 0], [x + 230, H], [x + 120, H]], '#ffffff0a');
+      }
+    },
+    animate(f, t) {
+      for (let i = 0; i < 26; i++) {
+        const speed = 18 + hash(i) * 30;
+        const y = H - ((hash(i + 40) * H + (t / 1000) * speed) % (H + 40)) + 20;
+        const x = hash(i + 7) * W + Math.sin(t / 900 + i) * 8;
+        const r = 2 + hash(i + 3) * 5;
+        f.ring(x, y, r, 1.4, '#cff8ff66');
+      }
+    },
+    header(f) {
+      f.gradient(0, 0, W, 96, [[0, '#0b5574dd'], [1, '#0b557400']]);
+      f.rect(0, 94, W, 2, '#6ff0e066');
+    },
+    panel(f, x, y, w, h) {
+      f.roundRect(x, y, w, h, 18, '#03263fcc');
+      f.roundRect(x, y, w, 3, 2, '#6ff0e077');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#021a30ee');
+      f.rect(0, y, W, 2, '#6ff0e066');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 2, w, h - 2, alert ? '#ff6b6b' : '#3fe0c5');
+    },
+  },
+
+  winter: {
+    id: 'winter',
+    name: 'Snow Day',
+    blurb: 'Frosty blues and whites with snow drifting down.',
+    font: 'sans',
+    shadow: null,
+    text: '#13315c',
+    dim: '#4d6a92',
+    heading: '#1c63c8',
+    headerText: '#ffffff',
+    headerDim: '#dbe9ff',
+    title: '#ffffff',
+    accent: '#4dabf7',
+    hi: '#d9480f',
+    lo: '#1c7ed6',
+    good: '#2b8a3e',
+    warn: '#e67700',
+    bad: '#c92a2a',
+    chart: '#1c7ed6',
+    bars: '#74c0fc',
+    crawlText: '#ffffff',
+    labelText: '#ffffff',
+    rounded: 20,
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#7fb2e5'], [0.6, '#c3dcf5'], [1, '#eef6ff']]);
+      // Snowy hills.
+      f.sdf(0, 560, W, H, (x, y) => y - (618 + Math.sin(x / 210 + 1) * 18), '#ffffff');
+      f.sdf(0, 600, W, H, (x, y) => y - (648 + Math.sin(x / 140) * 10), '#e3efff');
+    },
+    animate(f, t) {
+      for (let i = 0; i < 70; i++) {
+        const speed = 30 + hash(i) * 50;
+        const y = ((hash(i + 50) * H + (t / 1000) * speed) % (H + 20)) - 10;
+        const x = (hash(i + 9) * W + Math.sin(t / 1300 + i) * 20 + W) % W;
+        const r = 1.5 + hash(i + 2) * 2.5;
+        f.circle(x, y, r, '#ffffffdd');
+      }
+    },
+    header(f) {
+      f.roundRect(16, 12, W - 32, 80, 22, '#1c63c8');
+      f.roundRect(16, 12, W - 32, 72, 22, '#3b82e0');
+    },
+    panel(f, x, y, w, h) {
+      f.roundRect(x + 3, y + 5, w, h, 20, '#13315c22');
+      f.roundRect(x, y, w, h, 20, '#fffffff2');
+    },
+    crawl(f, y, h) {
+      f.roundRect(16, y + 6, W - 32, h - 12, (h - 12) / 2, '#1c63c8');
+    },
+    label(f, x, y, w, h, alert) {
+      f.roundRect(x, y + 6, w, h - 12, (h - 12) / 2, alert ? '#c92a2a' : '#13315c');
+    },
+  },
+
+  sunrise: {
+    id: 'sunrise',
+    name: 'Sunrise',
+    blurb: 'Soft peach and coral morning colours, bright and easy to read.',
+    font: 'sans',
+    shadow: null,
+    text: '#3d1f2b',
+    dim: '#7a5361',
+    heading: '#d9480f',
+    headerText: '#ffffff',
+    headerDim: '#fff3e0',
+    title: '#ffffff',
+    accent: '#ff6b6b',
+    hi: '#e8590c',
+    lo: '#5f3dc4',
+    good: '#2b8a3e',
+    warn: '#e67700',
+    bad: '#c92a2a',
+    chart: '#f76707',
+    bars: '#ffa8a8',
+    crawlText: '#ffffff',
+    labelText: '#ffffff',
+    rounded: 22,
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#ff9a8b'], [0.45, '#ffc3a0'], [1, '#ffe8cc']]);
+      f.circle(W - 180, H - 60, 150, '#fff3bf88');
+      f.circle(W - 180, H - 60, 110, '#ffe066aa');
+    },
+    header(f) {
+      f.gradient(0, 0, W, 96, [[0, '#e8590c'], [1, '#f76707']], true);
+      f.rect(0, 96, W, 3, '#fff3bf');
+    },
+    panel(f, x, y, w, h) {
+      f.roundRect(x + 3, y + 5, w, h, 22, '#3d1f2b1c');
+      f.roundRect(x, y, w, h, 22, '#fffaf5f2');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#5f3dc4');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y, w, h, alert ? '#c92a2a' : '#e8590c');
     },
   },
 };
