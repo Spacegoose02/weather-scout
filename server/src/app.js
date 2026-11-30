@@ -64,6 +64,7 @@ import { ClimateService, registerClimate } from './climate.js';
 import { registerClassroom } from './classroom.js';
 import { nextRain, nextRainText, nextRainShort } from '../../shared/glance.js';
 import { getScorecard } from './scorecard.js';
+import { ForecastService } from './forecastblend.js';
 import { registerNational } from './national.js';
 import { SpaceWeatherService, registerSpaceWeather } from './spaceweather.js';
 import { registerSeasonOdds } from './seasonodds.js';
@@ -176,7 +177,23 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const loc = (q) => ({ lat: Math.round(q.lat * 100) / 100, lon: Math.round(q.lon * 100) / 100, units: q.units || cfg.units });
   const key = (prefix, l) => `${prefix}:${l.lat},${l.lon},${l.units}`;
 
-  const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => openMeteo.getForecast(l, fetchImpl));
+  // The scorecard weights the forecast blend. Never wait for it: use it once it's cached.
+  const scorecardFor = (l) => cache.wrap(key('scorecard', l), 3 * 60 * MIN, () => getScorecard(l, { fetchImpl, userAgent: cfg.nwsUserAgent }));
+  const cachedScorecard = (l) => {
+    const hit = cache.get(key('scorecard', l));
+    if (hit === undefined) scorecardFor(l).catch(() => {});
+    return hit ?? null;
+  };
+  const forecastService = new ForecastService({
+    fetchImpl,
+    userAgent: cfg.nwsUserAgent,
+    blend: cfg.forecastBlend,
+    log: app.log,
+    bestMatch: (l) => openMeteo.getForecast(l, fetchImpl),
+    point: (l) => cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })),
+    scorecard: cachedScorecard,
+  });
+  const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => forecastService.get(l));
   const alerts = (l) => cache.wrap(key('al', { ...l, units: '' }), 2 * MIN, () => nws.getAlerts(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
   // Pollen outside Europe comes from Google (needs GOOGLE_POLLEN_API_KEY). It's a daily
   // forecast, so a 3-hour cache keeps one home server far inside the free allowance.
@@ -396,7 +413,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // Which model was right at this place over the last week (Open-Meteo Previous Runs + NWS station).
   app.get('/api/models/scorecard', { schema: latLonSchema }, async (req) => {
     const l = loc(req.query);
-    return cache.wrap(key('scorecard', l), 3 * 60 * MIN, () => getScorecard(l, { fetchImpl, userAgent: cfg.nwsUserAgent }));
+    return scorecardFor(l);
   });
 
   app.get('/api/models', { schema: latLonSchema }, async (req) => {

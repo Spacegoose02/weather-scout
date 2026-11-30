@@ -231,7 +231,11 @@ export default function Dashboard({ weather, location, units, kidMode, user, loa
       </div>
 
       <p className="source">
-        Forecast: {weather.forecast.source}. Alerts: National Weather Service.
+        Forecast: {weather.forecast.blend
+          ? <span title={weather.forecast.blend.note}>smart blend of {weather.forecast.blend.sources.map((x) => `${x.name} ${x.weight}%`).join(', ')}</span>
+          : weather.forecast.source}.
+        {weather.forecast.stale && weather.forecast.savedAt ? ` Every forecast source is down, so this is the copy saved at ${new Date(weather.forecast.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : ''}
+        {' '}Alerts: National Weather Service.
         {loading ? ' Updating…' : ` ${t('Updated {t}', { t: at })}.`}
       </p>
     </div>

@@ -27,6 +27,12 @@ from free, official data sources.
 
 - **Today**: current conditions, feels-like, dew point, pressure trend, UV, air quality,
   a 2-hour "rain starting in…" nowcast, a scrubbable 48-hour timeline and a 10-day forecast.
+- **Smart blend forecast**: the temperatures and rain chances on Today are a blend of Open-Meteo's best match,
+  NOAA's National Blend of Models and the NWS forecasters' own hourly forecast (US), and ECMWF, GFS, ICON and GEM,
+  each weighted by how close it has been at your place over the last week (the forecast scorecard). The footer
+  shows each source's share. If Open-Meteo can't be reached, the forecast comes from the NWS (US) or MET Norway
+  (everywhere else), and if every source is down, the last good forecast shows with the time it was saved.
+  `FORECAST_BLEND=false` goes back to Open-Meteo's best match alone.
 - **Your own dashboard**: Today is a grid of cards you can pick, drag into order and size (S, M, L):
   forecast, radar loop, nearby cameras, alerts, tides, why-lessons, Rocky's outfit, the Den-Duty board,
   a weather journal and Stargazing tonight (which planets are up, where to look, moonrise and moonset).
