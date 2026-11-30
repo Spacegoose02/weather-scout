@@ -45,7 +45,8 @@ from free, official data sources.
   years, play "warmer or colder than today?", hear Rocky's record book and earn the Time Traveler badge.
 - **Next 2 hours, wind, air & UV**: a 15-minute rain chart for the next 2 hours, a wind compass
   with a 24-hour wind and gust chart, and an air quality breakdown by pollutant with 48-hour AQI and
-  UV strips and a sunscreen window. The map adds an infrared satellite layer.
+  UV strips and a sunscreen window. The map adds a satellite layer with four pictures (infrared, true color GeoColor, visible and water vapor
+  air mass, all GOES-East via NASA GIBS) and a ▶ loop of the last 2 hours in full screen.
 - **Hurricanes & ocean**: active storms from the National Hurricane Center with forecast cones and
   tracks on the map, NOAA buoys (waves, water temperature, wind), and today's tides when you're near
   the coast.

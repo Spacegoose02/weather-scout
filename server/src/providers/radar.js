@@ -100,6 +100,20 @@ export function radarProducts(now = Date.now()) {
   ];
 }
 
+export const SATELLITE_KINDS = [
+  { id: 'ir', name: 'Infrared', layers: 'GOES-East_ABI_Band13_Clean_Infrared', note: 'Cloud-top temperature, day and night. Bright white tops are tall, cold storms.' },
+  { id: 'geocolor', name: 'True color', layers: 'GOES-East_ABI_GeoColor', note: 'GeoColor: what your eyes would see from space by day, city lights and low clouds by night.', opacity: 0.85 },
+  { id: 'visible', name: 'Visible', layers: 'GOES-East_ABI_Band2_Red_Visible_1km', note: 'Sunlight off the clouds, sharpest detail (daytime only). Bumpy tops are growing storms.', opacity: 0.8 },
+  { id: 'airmass', name: 'Water vapor (air mass)', layers: 'GOES-East_ABI_Air_Mass', note: 'Moisture high up from the water vapor channels: the jet stream, dry slots and storm systems.', opacity: 0.75 },
+];
+
+// GIBS GOES frames for a loop: every 10 minutes, oldest first, ending 30 minutes ago.
+export function satelliteLoopTimes(now = Date.now(), count = 10) {
+  const step = 10 * 60_000;
+  const last = Math.floor((now - 30 * 60_000) / step) * step;
+  return Array.from({ length: count }, (_, i) => new Date(last - (count - 1 - i) * step).toISOString().replace(/\.\d{3}Z$/, 'Z'));
+}
+
 export function radarFrames(now = Date.now(), count = 11) {
   return {
     frames: loop('nexrad-n0q-900913', now, count),
@@ -116,6 +130,10 @@ export function radarFrames(now = Date.now(), count = 11) {
       layers: 'GOES-East_ABI_Band13_Clean_Infrared',
       name: 'Infrared satellite (GOES-East)',
       attribution: 'Satellite: <a href="https://earthdata.nasa.gov/gibs">NASA GIBS</a> / NOAA GOES',
+      // The picker on the map. GIBS keeps GOES imagery every 10 minutes, about
+      // 20-30 minutes behind, so a loop asks for times from 30 minutes ago back.
+      kinds: SATELLITE_KINDS,
+      loop: satelliteLoopTimes(now),
     },
   };
 }

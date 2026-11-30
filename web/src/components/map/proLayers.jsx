@@ -132,3 +132,60 @@ export function SpaghettiLegend() {
     </div>
   );
 }
+
+// Satellite: infrared, true color (GeoColor), visible or water vapor (air mass)
+// from NASA GIBS, as one live layer or a 10-frame loop of the last ~2 hours.
+const SAT_KEY = 'ws.satKind';
+export function savedSatKind() {
+  try {
+    return localStorage.getItem(SAT_KEY) || 'ir';
+  } catch {
+    return 'ir';
+  }
+}
+export function saveSatKind(id) {
+  try {
+    localStorage.setItem(SAT_KEY, id);
+  } catch {
+    // private mode: the choice just isn't remembered
+  }
+}
+
+export function useSatellite(mapRef, on, meta, kindId, looping, ready) {
+  const [frameTime, setFrameTime] = useState(null);
+  const kinds = meta?.kinds?.length ? meta.kinds : meta ? [{ id: 'ir', name: 'Infrared', layers: meta.layers }] : [];
+  const kind = kinds.find((k) => k.id === kindId) || kinds[0] || null;
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !on || !meta || !kind) {
+      setFrameTime(null);
+      return undefined;
+    }
+    const opacity = kind.opacity ?? 0.65;
+    const make = (time) => L.tileLayer.wms(meta.wms, {
+      layers: kind.layers, format: 'image/png', transparent: true, opacity: 0, zIndex: 5, attribution: meta.attribution,
+      ...(time ? { time } : {}),
+    });
+    const times = looping && meta.loop?.length ? meta.loop : [null];
+    const layers = times.map((t) => make(t).addTo(m));
+    let i = layers.length - 1;
+    layers[i].setOpacity(opacity);
+    setFrameTime(times[i]);
+    let timer = null;
+    if (layers.length > 1) {
+      timer = setInterval(() => {
+        layers[i].setOpacity(0);
+        i = (i + 1) % layers.length;
+        layers[i].setOpacity(opacity);
+        setFrameTime(times[i]);
+      }, 700);
+    }
+    return () => {
+      clearInterval(timer);
+      for (const l of layers) l.remove();
+    };
+  }, [on, meta, kind?.id, looping, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { kinds, kind, frameTime };
+}

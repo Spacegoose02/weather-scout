@@ -16,7 +16,7 @@ import { useHazardLayers } from './map/hazardLayers.js';
 import { prefersLessMotion } from '../a11y.js';
 import { useStormLayers } from './map/stormLayers.js';
 import { useAirLayers } from './map/airLayers.js';
-import { useMrmsLayers, MrmsLegend, useSpaghettiLayer, SpaghettiLegend } from './map/proLayers.jsx';
+import { useMrmsLayers, MrmsLegend, useSpaghettiLayer, SpaghettiLegend, useSatellite, savedSatKind, saveSatKind } from './map/proLayers.jsx';
 import { AQI_LEVELS } from '../../../shared/aqi.js';
 import { PTYPES } from '../../../shared/stormcells.js';
 import { legendFor, productGroups, shortName } from './map/radarGuide.js';
@@ -71,7 +71,10 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
   const radarMeta = useRef(null);
   const camLayer = useRef(null);
   const webcamLayer = useRef(null);
-  const satLayer = useRef(null);
+  const [satMeta, setSatMeta] = useState(null);
+  const [satKind, setSatKindState] = useState(savedSatKind);
+  const setSatKind = (id) => { setSatKindState(id); saveSatKind(id); };
+  const [satLoop, setSatLoop] = useState(false);
   const alertLayer = useRef(null);
   const stormLayer = useRef(null);
   const buoyLayer = useRef(null);
@@ -127,11 +130,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
       if (cancelled) return;
       radarMeta.current = r;
       if (r.fill && !r.fill.sites?.length) setTimeout(() => !cancelled && refreshRadar(), 30_000);
-      if (r.satellite) {
-        satLayer.current = L.tileLayer.wms(r.satellite.wms, {
-          layers: r.satellite.layers, format: 'image/png', transparent: true, opacity: 0.65, zIndex: 5, attribution: r.satellite.attribution,
-        });
-      }
+      if (r.satellite) setSatMeta(r.satellite);
       setProducts(r.products || [{ id: 'composite', name: 'Radar', legend: 'dbz', frames: r.frames }]);
     });
     // The Canada/Mexico frames are fixed snapshots, so pick up new ones every 10 minutes
@@ -352,7 +351,6 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
       radar.current = [];
       loop.current = null;
       fill.current = { layers: [], byFrame: [] };
-      satLayer.current = null;
       camLayer.current = null;
       webcamLayer.current = null;
     };
@@ -487,12 +485,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
     fill.current.layers.forEach((layer) => layer.setOpacity(layer === shown ? opacity : 0));
   }, [frame, opacity, show.radar, frames.length, layerSet]);
 
-  useEffect(() => {
-    const m = map.current;
-    if (!m || !satLayer.current) return;
-    if (show.satellite) m.addLayer(satLayer.current);
-    else m.removeLayer(satLayer.current);
-  }, [show.satellite, frames.length]);
+  const sat = useSatellite(map, show.satellite, satMeta, satKind, satLoop, frames.length);
 
   useEffect(() => {
     const m = map.current;
@@ -642,6 +635,14 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
             </label>
           )}
           <button className={show.satellite ? 'on' : ''} aria-pressed={show.satellite} onClick={() => setShow({ ...show, satellite: !show.satellite })}>Satellite</button>
+          {show.satellite && sat.kinds.length > 1 && (
+            <label className="radar-select">🛰️{' '}
+              <select value={sat.kind?.id || 'ir'} onChange={(e) => setSatKind(e.target.value)} aria-label="Satellite picture">
+                {sat.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+              </select>
+            </label>
+          )}
+          {show.satellite && satMeta?.loop?.length > 1 && <button className={satLoop ? 'on' : ''} aria-pressed={satLoop} onClick={() => setSatLoop(!satLoop)} title="Loop the last 2 hours of satellite">{satLoop ? '⏸ Loop' : '▶ Loop'}</button>}
           <button className={show.lightning ? 'on' : ''} aria-pressed={show.lightning} onClick={() => setShow({ ...show, lightning: !show.lightning })}>⚡ Lightning</button>
           <label className="radar-select">Outlook{' '}
             <select value={outlookDay} onChange={(e) => setOutlookDay(Number(e.target.value))}>
@@ -737,6 +738,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
           {airLayers.info && ` · ${airLayers.info}`}
           {mrmsLayers.info && ` · ${mrmsLayers.info}`}
           {spaghetti.info && ` · ${spaghetti.info}`}
+          {show.satellite && sat.kind && ` · 🛰️ ${sat.kind.name}${sat.frameTime ? ` ${new Date(sat.frameTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}${full && sat.kind.note ? `: ${sat.kind.note}` : ''}`}
           {show.cams && camInfo && ` · ${camInfo}`}
           {webcamsOn.current && webcamInfo && ` · ${webcamInfo}`}
         </span>
