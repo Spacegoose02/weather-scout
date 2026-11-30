@@ -59,6 +59,7 @@ import { RadarNowcast, registerRadarNowcast } from './radarcast.js';
 import { Mrms, registerMrms } from './mrms.js';
 import { getSpaghetti } from './spaghetti.js';
 import { registerWindGrid } from './windgrid.js';
+import { IntlAlerts } from './intlalerts.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -197,7 +198,19 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     scorecard: cachedScorecard,
   });
   const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => forecastService.get(l));
-  const alerts = (l) => cache.wrap(key('al', { ...l, units: '' }), 2 * MIN, () => nws.getAlerts(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+  // US places: NWS. Elsewhere (the NWS points lookup says 404): Environment Canada or MeteoAlarm.
+  const intlAlerts = new IntlAlerts({ fetchImpl, cache, userAgent: cfg.nwsUserAgent, log: app.log });
+  const outsideUs = async (l) => {
+    try {
+      await cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+      return false;
+    } catch (err) {
+      return err.status === 404 || err.status === 400;
+    }
+  };
+  const alerts = (l) => cache.wrap(key('al', { ...l, units: '' }), 2 * MIN, async () => (
+    (await outsideUs(l)) ? intlAlerts.getAlerts(l) : nws.getAlerts(l, { userAgent: cfg.nwsUserAgent, fetchImpl })
+  ));
   // Pollen outside Europe comes from Google (needs GOOGLE_POLLEN_API_KEY). It's a daily
   // forecast, so a 3-hour cache keeps one home server far inside the free allowance.
   const pollenKey = () => cfg.env.GOOGLE_POLLEN_API_KEY || '';
@@ -291,6 +304,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       forecast: fc,
       alerts: alertList,
       alertsAvailable: !!al,
+      alertsSource: al ? al.source || null : null,
+      alertsCovered: al ? al.covered !== false : true,
       air: aq,
       kid: kidReport(fc, { alerts: alertList, air: aq }),
       health: healthReport(fc),

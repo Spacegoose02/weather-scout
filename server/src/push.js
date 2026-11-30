@@ -86,6 +86,8 @@ export function briefingDue(row, offsetSeconds, now = Date.now()) {
 // watch:   tornado watch, winter storm watch...
 // advisory: everything else (wind advisory, special weather statement...)
 export function alertLevel(alert) {
+  // Alerts from outside the US (Canada, MeteoAlarm) say their own level.
+  if (['warning', 'watch', 'advisory'].includes(alert.level)) return alert.level;
   const event = alert.event || '';
   if (/warning|emergency/i.test(event) || alert.severity === 'Extreme') return 'warning';
   if (/watch/i.test(event)) return 'watch';

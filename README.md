@@ -99,7 +99,10 @@ from free, official data sources.
 - **Easier to see** (⚙️ Settings): larger text, a color-blind friendly radar (red-green), and less
   motion (no animations, the radar loop waits for ▶). A *Skip to the weather* link and live map
   status help keyboard and screen-reader users.
-- **NWS alerts** for your exact location, most severe first, with plain-language kid versions.
+- **NWS alerts** for your exact location, most severe first, with plain-language kid versions. Outside the US the
+  same cards, map, push and email alerts use **Environment Canada** (alert polygons from MSC GeoMet) and, across
+  Europe, **MeteoAlarm** (matched to your region and county through OpenStreetMap Nominatim). Needs outbound access to
+  `api.weather.gc.ca`, `feeds.meteoalarm.org` and `nominatim.openstreetmap.org`.
 - **Family safety plan** (🛡️ in the account menu, the Safety plan dashboard card, or the alerts banner):
   a shelter spot for tornadoes, severe thunderstorms, floods and hurricanes, meeting places, emergency
   contacts, an editable Ready.gov-style emergency kit checklist, drill log, and a one-page printout for
