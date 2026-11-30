@@ -58,6 +58,7 @@ import { registerOdds } from './odds.js';
 import { RadarNowcast, registerRadarNowcast } from './radarcast.js';
 import { Mrms, registerMrms } from './mrms.js';
 import { getSpaghetti } from './spaghetti.js';
+import { registerWindGrid } from './windgrid.js';
 import { FeedHealth, registerFeedHealth } from './feedhealth.js';
 import { LiveHub, registerLive } from './live.js';
 import { MarineService, registerMarine } from './marine.js';
@@ -490,6 +491,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // v0.9: live air sensors and smoke, a forecast tuned to the backyard, forecast odds, radar rain timing.
   const airSensors = new AirSensorService(cache, fetchImpl, { log: app.log, keys: () => ({ airnow: cfg.env.AIRNOW_API_KEY || '', purpleair: cfg.env.PURPLEAIR_API_KEY || '' }) });
   registerAirSensors(app, { sensors: airSensors, latLonSchema, loc, boxSchema });
+  // Animated wind layer on the map.
+  registerWindGrid(app, { cache, fetchImpl, boxSchema });
   const tuning = new BackyardTuning(db, { stations, forecast: (p) => forecast(loc(p)), home: () => cfg.defaultLocation, log: app.log });
   registerTuning(app, { tuning, latLonSchema, loc });
   app.decorate('tuning', tuning);

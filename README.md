@@ -111,6 +111,8 @@ from free, official data sources.
   radar** (single NEXRAD sites, echo tops, rain totals, HRRR future radar, every active NWS warning
   nationwide with a warnings list, SPC severe outlooks, dark map), plus
   state DOT 511 road cameras pinned where they really are (clustered, with live snapshots).
+  A **〰️ Wind flow** layer animates the wind right on the map (streaks drift with the current 10 m wind from
+  Open-Meteo, colored calm to gale; with *Less motion* on they hold still).
   A **🌬️ Windy** button opens [Windy](https://www.windy.com) right where you're looking: animated
   wind, gusts, rain, temperature, clouds, pressure, storm energy and waves from ECMWF, GFS or ICON,
   at the ground or up to the jet stream, with a one-line kid explanation of each layer.

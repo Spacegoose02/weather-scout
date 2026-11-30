@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { api } from '../../api.js';
+import { prefersLessMotion } from '../../a11y.js';
+import { WindParticles, WIND_LEGEND } from './windParticles.js';
 
 const MRMS_LAYERS = { hail: 'hail24', rotation: 'rotation24' };
 
@@ -188,4 +190,51 @@ export function useSatellite(mapRef, on, meta, kindId, looping, ready) {
   }, [on, meta, kind?.id, looping, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { kinds, kind, frameTime };
+}
+
+// Animated wind particles over the view (current 10 m wind).
+export function useWindLayer(mapRef, on, units, ready) {
+  const [info, setInfo] = useState('');
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !on) {
+      setInfo('');
+      return undefined;
+    }
+    const layer = new WindParticles({ still: prefersLessMotion() }).addTo(m);
+    let cancelled = false;
+    let timer;
+    const load = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const b = m.getBounds();
+        api(`/api/wind/grid?south=${b.getSouth()}&west=${b.getWest()}&north=${b.getNorth()}&east=${b.getEast()}`).then((g) => {
+          if (cancelled) return;
+          layer.setGrid(g);
+          const fmt = (ms) => (units === 'metric' ? `${Math.round(ms * 3.6)} km/h` : `${Math.round(ms * 2.237)} mph`);
+          setInfo(`🌬️ Wind up to ${fmt(g.maxMs)}, gusts ${fmt(g.maxGustMs)} in view`);
+        }).catch((e) => !cancelled && setInfo(`🌬️ Wind unavailable${e.message ? ` (${e.message})` : ''}`));
+      }, 400);
+    };
+    m.on('moveend', load);
+    load();
+    const every = setInterval(load, 30 * 60_000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearInterval(every);
+      m.off('moveend', load);
+      layer.remove();
+    };
+  }, [on, units, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { info };
+}
+
+export function WindLegend({ units }) {
+  return (
+    <div className="ptype-legend wind-legend" aria-label="Wind speed colors">
+      <strong>🌬️</strong>
+      {WIND_LEGEND.map((w) => <span key={w.label}><i style={{ background: w.color }} />{w.label}{w.ms ? ` ${units === 'metric' ? `${Math.round(w.ms * 3.6)}+` : `${Math.round(w.ms * 2.237)}+`}` : ''}</span>)}
+    </div>
+  );
 }
