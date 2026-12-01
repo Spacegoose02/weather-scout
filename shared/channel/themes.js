@@ -36,6 +36,7 @@ export const THEMES = {
     bars: '#4fa8ff',
     crawlText: '#ffffff',
     labelText: '#1a0f00',
+    mapStyle: 'classic',
     base(f) {
       f.gradient(0, 0, W, H, [[0, '#0d1153'], [0.55, '#1f2a9c'], [1, '#2b1a6e']]);
     },
@@ -249,6 +250,7 @@ export const THEMES = {
     bars: '#b36b12',
     crawlText: '#ffb347',
     labelText: '#120800',
+    mapStyle: 'classic',
     base(f) {
       f.gradient(0, 0, W, H, [[0, '#0d0700'], [0.5, '#140b02'], [1, '#0a0500']]);
     },
@@ -430,6 +432,360 @@ export const THEMES = {
     },
     label(f, x, y, w, h, alert) {
       f.rect(x, y, w, h, alert ? '#c92a2a' : '#e8590c');
+    },
+  },
+
+  bluesky: {
+    id: 'bluesky',
+    name: 'Blue Skies 90s',
+    blurb: 'Deep blue cloudy skies, big bold capitals and a two-tone title tab, like a late-90s cable forecast.',
+    font: 'sans',
+    caps: true,
+    shadow: '#06123d',
+    text: '#f4f4f4',
+    dim: '#d6def5',
+    heading: '#f2c94c',
+    title: '#ffffff',
+    accent: '#f2c94c',
+    hi: '#ffd166',
+    lo: '#9fd3ff',
+    good: '#7be07b',
+    warn: '#ffd166',
+    bad: '#ff6b5b',
+    chart: '#f2c94c',
+    bars: '#7fb2ff',
+    crawlText: '#ffffff',
+    labelText: '#0b1d5c',
+    mapStyle: 'classic',
+    legendX: 470,
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#1d3f9c'], [0.5, '#1a3a94'], [1, '#2a52b8']]);
+      // Soft clouds: lots of faint puffs.
+      for (let i = 0; i < 160; i++) {
+        const x = hash(i) * (W + 200) - 100;
+        const y = hash(i + 300) * (H + 100) - 50;
+        const r = 40 + hash(i + 600) * 120;
+        f.circle(x, y, r, [255, 255, 255, 0.035 + hash(i + 900) * 0.05]);
+      }
+    },
+    animate(f, t) {
+      // A few clouds drifting slowly.
+      for (let i = 0; i < 6; i++) {
+        const x = ((hash(i + 40) * (W + 600) + (t / 1000) * (6 + i)) % (W + 600)) - 300;
+        const y = 80 + hash(i + 50) * 560;
+        f.circle(x, y, 140 + hash(i + 60) * 80, '#ffffff0d');
+      }
+    },
+    header() {},
+    drawHeader(f, { title, clock, T }) {
+      // A two-tone title tab: the first word on blue, the rest on silver.
+      const words = String(title).toLowerCase().split(' ');
+      const first = words[0];
+      const rest = words.slice(1).join(' ');
+      const a = f.measure(first, { font: 'sans', size: 54 }) + 36;
+      const b = rest ? f.measure(rest, { font: 'sans', size: 54 }) + 40 : 0;
+      f.rect(40, 18, 4, 70, '#c9d3ee');
+      f.gradient(44, 18, a, 70, [[0, '#2d58c8'], [1, '#183a9a']]);
+      if (b) f.gradient(44 + a, 18, b, 70, [[0, '#e9edf6'], [1, '#b9c3d8']]);
+      f.rect(40, 88, a + b + 4, 3, '#c9d3ee');
+      T(first, 62, 72, { size: 54, color: '#ffffff', shadow: '#0b1d5c' });
+      if (rest) T(rest, 44 + a + 18, 72, { size: 54, color: '#3b3f4a', shadow: null });
+      T(clock.date.toUpperCase(), 1000, 82, { size: 22, align: 'right', color: '#ffffff' });
+      T(clock.time, W - 40, 82, { size: 22, align: 'right', color: '#ffffff' });
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x - 2, y - 2, w + 4, h + 4, '#0b1d5c99');
+      f.gradient(x, y, w, h, [[0, '#2448b4e6'], [1, '#183a9ae6']]);
+      f.rect(x, y, w, 3, '#7ea0ff');
+      f.rect(x, y + h - 2, w, 2, '#0b1d5c');
+    },
+    crawl(f, y, h) {
+      f.gradient(0, y, W, h, [[0, '#183a9aee'], [1, '#0f2a78ee']]);
+      f.rect(0, y, W, 3, '#c9d3ee');
+    },
+    label(f, x, y, w, h, alert) {
+      f.gradient(x, y + 3, w, h - 3, alert ? [[0, '#ff6b5b'], [1, '#b3261e']] : [[0, '#f5f7fb'], [1, '#c3cbe0']]);
+    },
+  },
+
+  clearday: {
+    id: 'clearday',
+    name: 'Clear Day 2000s',
+    blurb: 'A bright sky with sunbeams, frosted glass panels and a time-and-temperature ticker, like a mid-2000s cable forecast.',
+    font: 'sans',
+    caps: true,
+    shadow: null,
+    text: '#121821',
+    dim: '#2c3a4d',
+    heading: '#121821',
+    headerText: '#ffffff',
+    headerDim: '#eef3fb',
+    title: '#eef0f4',
+    accent: '#1f5fbf',
+    hi: '#b4380f',
+    lo: '#1d5fb8',
+    good: '#1f7a35',
+    warn: '#9a6400',
+    bad: '#b3261e',
+    chart: '#1f5fbf',
+    bars: '#5b8fd8',
+    crawlText: '#f2f6ff',
+    crawlClockTemp: '#dfe8ff',
+    labelText: '#dfe8ff',
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#4f7fbf'], [0.45, '#8fb2dc'], [1, '#d5e2f1']]);
+      // The sun in the top corner and its rays.
+      for (let i = 0; i < 7; i++) {
+        const a = 1.95 + i * 0.13;
+        f.polygon([[W - 60, -40], [W - 60 + Math.cos(a) * 1500, -40 + Math.sin(a) * 1500], [W - 60 + Math.cos(a + 0.05) * 1500, -40 + Math.sin(a + 0.05) * 1500]], '#ffffff12');
+      }
+      f.circle(W - 60, -40, 170, '#ffffff22');
+      f.circle(W - 60, -40, 100, '#ffffff55');
+      // Thin high clouds.
+      for (let i = 0; i < 40; i++) {
+        const x = hash(i + 70) * W;
+        const y = 380 + hash(i + 170) * 300;
+        f.circle(x, y, 60 + hash(i + 270) * 90, '#ffffff14');
+      }
+    },
+    header() {},
+    drawHeader(f, { title, clock, T }) {
+      T(title.replace(/^Current Conditions$/, 'Now'), 64, 82, { size: 54, color: '#eef0f4', shadow: '#2c4a7a66' });
+      T(clock.date.toUpperCase(), W - 44, 72, { size: 22, align: 'right', color: '#ffffff', spacing: 2 });
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x, y, w, h, '#ffffffa8');
+      f.gradient(x, y, w, 36, [[0, '#ffffffd0'], [1, '#ffffff90']]);
+      f.rect(x, y + 36, w, 2, '#ffffffee');
+    },
+    crawl(f, y, h) {
+      f.gradient(0, y, W, h, [[0, '#0a2a7a'], [1, '#021448']]);
+      f.rect(0, y, W, 3, '#4f9bff');
+      f.rect(0, y + h - 4, W, 4, '#1d5fd8');
+    },
+    label(f, x, y, w, h, alert) {
+      f.gradient(x, y + 3, w, h - 7, alert ? [[0, '#e53935'], [1, '#8e1b18']] : [[0, '#0f3a9a'], [1, '#08236b']]);
+      f.rect(x + w - 3, y + 3, 3, h - 7, '#4f9bff');
+    },
+    crawlClock(f, x, y, w, h) {
+      f.gradient(x, y + 3, w, h - 7, [[0, '#0f3a9a'], [1, '#062063']]);
+      f.rect(x, y + 3, 3, h - 7, '#4f9bff');
+      f.rect(x + 128, y + 12, 2, h - 24, '#4f9bff88');
+    },
+  },
+
+  teletext: {
+    id: 'teletext',
+    name: 'Teletext',
+    blurb: 'Blocky colours on a black screen, like the text pages on an old TV.',
+    font: 'mono',
+    caps: true,
+    shadow: null,
+    text: '#ffffff',
+    dim: '#00ffff',
+    heading: '#ffff00',
+    headerText: '#ffffff',
+    title: '#ffff00',
+    accent: '#ffff00',
+    hi: '#ff5050',
+    lo: '#00ffff',
+    good: '#00ff00',
+    warn: '#ffff00',
+    bad: '#ff3030',
+    chart: '#ffff00',
+    bars: '#0050ff',
+    crawlText: '#ffffff',
+    labelText: '#000000',
+    mapStyle: 'classic',
+    base(f) {
+      f.clear('#000000');
+    },
+    header() {},
+    drawHeader(f, { title, clock, T }) {
+      T('P101', 40, 34, { size: 22, color: '#ffffff' });
+      T('WEATHER SCOUT', 170, 34, { size: 22, color: '#00ff00' });
+      T(`${clock.date.toUpperCase()}  ${clock.time}`, W - 40, 34, { size: 22, align: 'right', color: '#ffff00' });
+      f.rect(0, 46, W, 52, '#0000ff');
+      f.rect(0, 46, 26, 52, '#ff0000');
+      T(String(title).toUpperCase(), 56, 86, { size: 33, color: '#ffff00' });
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x, y, w, 6, '#0000ff');
+      f.rect(x, y + h - 6, w, 6, '#0000ff');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#000000');
+      f.rect(0, y, W, 6, '#ff00ff');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 6, w, h - 6, alert ? '#ff0000' : '#00ffff');
+    },
+  },
+
+  vhs: {
+    id: 'vhs',
+    name: 'VHS Tape',
+    blurb: 'The bright blue screen, white letters and wobbly tracking lines of a VCR.',
+    font: 'mono',
+    shadow: '#00000099',
+    text: '#ffffff',
+    dim: '#c9d6ff',
+    heading: '#ffffff',
+    title: '#ffffff',
+    accent: '#ffffff',
+    hi: '#ffe066',
+    lo: '#9fe8ff',
+    good: '#7dff9a',
+    warn: '#ffe066',
+    bad: '#ff7b7b',
+    chart: '#ffffff',
+    bars: '#7fa8ff',
+    crawlText: '#ffffff',
+    labelText: '#0018a8',
+    mapStyle: 'classic',
+    base(f) {
+      f.gradient(0, 0, W, H, [[0, '#0624b8'], [1, '#021a96']]);
+    },
+    animate(f, t) {
+      // A tracking band rolling up the screen now and then.
+      const cycle = 9000;
+      const k = (t % cycle) / cycle;
+      if (k < 0.25) {
+        const y = H - (k / 0.25) * (H + 80);
+        for (let i = 0; i < 6; i++) f.rect(0, y + i * 7 + Math.sin(t / 40 + i) * 3, W, 2, '#ffffff1c');
+      }
+    },
+    after(f, t) {
+      // Fine noise lines.
+      for (let i = 0; i < 14; i++) {
+        const y = (hash(i + Math.floor(t / 120)) * H) | 0;
+        f.rect(hash(i + 7 + Math.floor(t / 120)) * W, y, 40 + hash(i + 3) * 160, 1, '#ffffff22');
+      }
+    },
+    header() {},
+    drawHeader(f, { title, clock, T }) {
+      f.polygon([[44, 22], [44, 52], [70, 37]], '#ffffff');
+      T('PLAY', 84, 50, { size: 33, color: '#ffffff' });
+      T(clock.time.replace(/:\d\d (AM|PM)$/, '$1'), W - 40, 50, { size: 33, align: 'right' });
+      T(String(title).toUpperCase(), 44, 96, { size: 33, color: '#ffffff' });
+      T(clock.date.toUpperCase(), W - 40, 96, { size: 22, align: 'right', color: '#c9d6ff' });
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x, y, w, h, '#00000026');
+      f.rect(x, y, w, 2, '#ffffffaa');
+      f.rect(x, y + h - 2, w, 2, '#ffffffaa');
+      f.rect(x, y, 2, h, '#ffffffaa');
+      f.rect(x + w - 2, y, 2, h, '#ffffffaa');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#00148a');
+      f.rect(0, y, W, 2, '#ffffffaa');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 2, w, h - 2, alert ? '#ff7b7b' : '#ffffff');
+    },
+  },
+
+  groovy: {
+    id: 'groovy',
+    name: 'Groovy 70s',
+    blurb: 'Warm orange, brown and mustard stripes with rounded panels, straight out of the 1970s.',
+    font: 'sans',
+    shadow: null,
+    text: '#3b2314',
+    dim: '#7a5235',
+    heading: '#c2491d',
+    headerText: '#fff4dc',
+    headerDim: '#ffe2b0',
+    title: '#fff4dc',
+    accent: '#e8862a',
+    hi: '#c2491d',
+    lo: '#2f6f73',
+    good: '#4f7d1e',
+    warn: '#b97a00',
+    bad: '#b3261e',
+    chart: '#c2491d',
+    bars: '#e8a33a',
+    crawlText: '#fff4dc',
+    labelText: '#3b2314',
+    rounded: 30,
+    mapStyle: 'classic',
+    base(f) {
+      f.rect(0, 0, W, H, '#f6e7c8');
+      // Wavy stripes across the bottom.
+      const bands = ['#e8a33a', '#e8862a', '#c2491d', '#7a3b1c'];
+      bands.forEach((c, i) => f.sdf(0, 500, W, H, (x, y) => (590 + i * 26 + Math.sin(x / 160) * 22) - y, c));
+    },
+    header(f) {
+      const bands = ['#7a3b1c', '#c2491d', '#e8862a', '#e8a33a'];
+      bands.forEach((c, i) => f.rect(0, i * 26, W, 26, c));
+      f.rect(0, 104, W, 4, '#3b2314');
+    },
+    panel(f, x, y, w, h) {
+      f.roundRect(x - 4, y - 4, w + 8, h + 8, 32, '#7a3b1c');
+      f.roundRect(x, y, w, h, 28, '#fff4dc');
+    },
+    crawl(f, y, h) {
+      f.roundRect(10, y + 6, W - 20, h - 12, (h - 12) / 2, '#3b2314');
+    },
+    label(f, x, y, w, h, alert) {
+      f.roundRect(x + 10, y + 6, w - 10, h - 12, (h - 12) / 2, alert ? '#ff6b5b' : '#e8a33a');
+    },
+  },
+
+  arcade: {
+    id: 'arcade',
+    name: 'Arcade',
+    blurb: 'Neon pixel borders and a starfield, like an 8-bit game screen.',
+    font: 'mono',
+    shadow: null,
+    text: '#ffffff',
+    dim: '#00e5ff',
+    heading: '#ffde00',
+    title: '#ffde00',
+    headerText: '#ffffff',
+    accent: '#ff2bd6',
+    hi: '#ff6b3d',
+    lo: '#00e5ff',
+    good: '#39ff14',
+    warn: '#ffde00',
+    bad: '#ff2b4e',
+    chart: '#39ff14',
+    bars: '#ff2bd6',
+    crawlText: '#39ff14',
+    labelText: '#000000',
+    mapStyle: 'classic',
+    base(f) {
+      f.clear('#05010f');
+    },
+    animate(f, t) {
+      // Stars streaming past.
+      for (let i = 0; i < 80; i++) {
+        const speed = 20 + hash(i) * 120;
+        const x = W - ((hash(i + 11) * W + (t / 1000) * speed) % W);
+        const y = (hash(i + 21) * H) | 0;
+        const c = speed > 100 ? '#ffffff' : speed > 60 ? '#9fb4ff' : '#4b5a9a';
+        f.rect(x | 0, y, speed > 100 ? 4 : 2, 2, c);
+      }
+    },
+    header(f) {
+      for (let x = 0; x < W; x += 16) f.rect(x, 96, 8, 6, (x / 16) % 2 ? '#ff2bd6' : '#00e5ff');
+    },
+    panel(f, x, y, w, h) {
+      f.rect(x, y, w, h, '#05010fdd');
+      const px = 6;
+      f.rect(x, y, w, px, '#ff2bd6');
+      f.rect(x, y + h - px, w, px, '#ff2bd6');
+      f.rect(x, y, px, h, '#ff2bd6');
+      f.rect(x + w - px, y, px, h, '#ff2bd6');
+      f.rect(x + px, y + px, w - px * 2, 2, '#00e5ff');
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#05010f');
+      for (let x = 0; x < W; x += 16) f.rect(x, y, 8, 4, (x / 16) % 2 ? '#ff2bd6' : '#00e5ff');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 4, w, h - 4, alert ? '#ff2b4e' : '#ffde00');
     },
   },
 };

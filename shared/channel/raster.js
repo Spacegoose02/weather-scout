@@ -246,6 +246,72 @@ export class Frame {
     this.sdf(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (px, py) => polygonDistance(points, px, py), color);
   }
 
+  /**
+   * Fill shapes made of rings ([[[x, y], ...], ...], even-odd, so holes work)
+   * scanline by scanline. Fast for big outlines like states and risk areas.
+   */
+  fillRings(rings, color) {
+    const [r, g, b, a] = rgba(color);
+    if (a <= 0 || !rings.length) return;
+    const [cx0, cy0, cx1, cy1] = this.clipBox;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const edges = [];
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [x0, y0] = ring[j];
+        const [x1, y1] = ring[i];
+        if (y0 === y1) continue;
+        edges.push(y0 < y1 ? [y0, y1, x0, (x1 - x0) / (y1 - y0)] : [y1, y0, x1, (x0 - x1) / (y0 - y1)]);
+        minY = Math.min(minY, y0, y1);
+        maxY = Math.max(maxY, y0, y1);
+      }
+    }
+    const yStart = Math.max(cy0, Math.floor(minY));
+    const yEnd = Math.min(cy1, Math.ceil(maxY));
+    if (yStart >= yEnd) return;
+    // Edges sorted by their top, so each row only looks at the ones it crosses.
+    edges.sort((p, q) => p[0] - q[0]);
+    const w = cx1 - cx0;
+    const cover = new Float32Array(w + 1);
+    const xs = [];
+    const SUB = 4;
+    let first = 0;
+    for (let y = yStart; y < yEnd; y++) {
+      cover.fill(0);
+      while (first < edges.length && edges[first][1] <= y) first++;
+      let any = false;
+      for (let s = 0; s < SUB; s++) {
+        const sy = y + (s + 0.5) / SUB;
+        xs.length = 0;
+        for (let k = first; k < edges.length && edges[k][0] <= sy; k++) {
+          const e = edges[k];
+          if (sy >= e[0] && sy < e[1]) xs.push(e[2] + (sy - e[0]) * e[3]);
+        }
+        if (xs.length < 2) continue;
+        xs.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < xs.length; k += 2) {
+          const xa = Math.max(cx0, xs[k]) - cx0;
+          const xb = Math.min(cx1, xs[k + 1]) - cx0;
+          if (xb <= xa) continue;
+          any = true;
+          const ia = Math.floor(xa);
+          const ib = Math.floor(xb);
+          if (ia === ib) { cover[ia] += (xb - xa) / SUB; continue; }
+          cover[ia] += (ia + 1 - xa) / SUB;
+          for (let x = ia + 1; x < ib; x++) cover[x] += 1 / SUB;
+          if (ib < w) cover[ib] += (xb - ib) / SUB;
+        }
+      }
+      if (!any) continue;
+      let i = (y * this.width + cx0) * 4;
+      for (let x = 0; x < w; x++, i += 4) {
+        const c = cover[x];
+        if (c > 0.001) this.blend(i, r, g, b, a * Math.min(1, c));
+      }
+    }
+  }
+
   /** Draw an RGBA image ({ width, height, data }) scaled into a box, smoothly. */
   image(img, x, y, w, h, alpha = 1) {
     if (!img) return;

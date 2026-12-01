@@ -11,7 +11,8 @@
   drawn by shared/channel/show.js (the same code the server uses for the live
   TV stream). Leave it on a spare screen, or press F for full screen.
 
-    ?theme=retro|kids|night|synthwave|amber|ocean|winter|sunrise   the look (left and right arrow keys change it)
+    ?theme=retro|kids|night|...         the look (left and right arrow keys change it)
+    ?pages=now,radar,future,...         which segments play (or tick them under Segments)
     ?lat=..&lon=..&name=..              another place (the server's home is the default)
     ?key=wsk_...                        an app key, when the server needs sign-in
     ?menu=0                             never show the controls (for kiosks)
@@ -28,6 +29,12 @@
   .bar button, .bar a { font: inherit; font-size: 14px; color: #fff; background: #ffffff1a; border: 1px solid #ffffff33; border-radius: 10px; padding: 8px 12px; cursor: pointer; text-decoration: none; }
   .bar button[aria-pressed="true"] { background: #ff9f43; border-color: #ff9f43; color: #1a0f00; font-weight: 700; }
   .bar .sep { width: 1px; align-self: stretch; background: #ffffff33; margin: 0 4px; }
+  .bar .seg-menu { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: #0b1020f2; border-radius: 12px; padding: 12px 14px;
+    display: grid; grid-template-columns: repeat(2, minmax(190px, 1fr)); gap: 6px 18px; box-shadow: 0 8px 30px #0008; }
+  .bar .seg-menu[hidden] { display: none; }
+  .bar .seg-menu label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .bar .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #888; }
+  .dot.ready { background: #3ddc84; } .dot.loading { background: #ffc94d; } .dot.failed { background: #ff5a4f; } .dot.none { background: #6b7280; }
   .err { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #b00020; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; }
   .err:empty { display: none; }
 </style>
@@ -37,10 +44,11 @@
 <div class="bar" id="bar" role="toolbar" aria-label="Channel controls"></div>
 <div class="err" id="err" role="status"></div>
 <script type="module">
-  import { renderFrame, WIDTH, HEIGHT } from '/channel/js/show.js';
+  import { renderFrame, WIDTH, HEIGHT, SEGMENTS, segmentStatus } from '/channel/js/show.js';
   import { Frame } from '/channel/js/raster.js';
 
   const THEMES = __THEMES__;
+  const RADIO = __RADIO__; // themes with an internet radio stream
   const q = new URLSearchParams(location.search);
   let theme = THEMES.some((t) => t.id === q.get('theme')) ? q.get('theme') : THEMES[0].id;
   const canvas = document.getElementById('screen');
@@ -62,7 +70,7 @@
       if (!r.ok) throw new Error(body.error || `Error ${r.status}`);
       data = body;
       err.textContent = '';
-      loadMap();
+      showStatus();
     } catch (e) {
       err.textContent = data ? `Could not update the weather (${e.message}). Showing the last forecast.` : e.message;
     }
@@ -70,24 +78,34 @@
   load();
   setInterval(load, 5 * 60_000);
 
-  // The street map under the radar (raw pixels), fetched once per area.
-  let map = null;
-  let mapKey = '';
-  async function loadMap() {
-    const r = data?.radar;
-    if (!r?.map) return;
-    const k = `${r.box.west},${r.box.north},${r.map.width}x${r.map.height}`;
-    if (k === mapKey) return;
-    mapKey = k;
-    try {
-      const res = await fetch(`/channel/radar-map.bin?${pass}`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(String(res.status));
-      const px = new Uint8ClampedArray(await res.arrayBuffer());
-      if (px.length === r.map.width * r.map.height * 4) map = { width: r.map.width, height: r.map.height, data: px };
-    } catch {
-      mapKey = ''; // try again with the next weather update
-    }
+  // Map pictures (raw pixels), fetched once per view.
+  const maps = new Map();
+  function mapFor(v) {
+    if (!v) return null;
+    const hit = maps.get(v.key);
+    if (hit) return hit.map;
+    const entry = { map: null };
+    maps.set(v.key, entry);
+    const qs = new URLSearchParams(pass);
+    qs.set('view', v.view);
+    qs.set('style', v.style);
+    fetch(`/channel/map.bin?${qs}`, { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+      .then((buf) => {
+        const px = new Uint8ClampedArray(buf);
+        if (px.length === v.width * v.height * 4) entry.map = { width: v.width, height: v.height, data: px };
+      })
+      .catch(() => setTimeout(() => maps.delete(v.key), 5 * 60_000)); // try again later
+    return null;
   }
+
+  // Which segments play: ?pages=..., else what was ticked last time, else all.
+  const SEG_KEY = 'weather-scout-channel-segments';
+  let segments = null;
+  try {
+    const saved = q.get('pages') || localStorage.getItem(SEG_KEY);
+    if (saved) segments = saved.split(',').filter((id) => SEGMENTS.some((s) => s.id === id));
+  } catch { /* storage blocked */ }
 
   // Rocky, as plain pixels for the painter.
   let rocky = null;
@@ -110,7 +128,7 @@
     if (ts - last < 33) return;
     last = ts;
     const now = Date.now();
-    renderFrame({ frame, data, theme, t: now, now: new Date(now), rocky, map });
+    renderFrame({ frame, data, theme, t: now, now: new Date(now), rocky, mapFor, segments });
     ctx.putImageData(image, 0, 0);
   }
   requestAnimationFrame(draw);
@@ -123,6 +141,7 @@
     q.set('theme', id);
     history.replaceState(null, '', `?${q}`);
     for (const b of bar.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === id));
+    if (typeof playRadio === 'function' && soundOn) playRadio();
   }
   for (const t of THEMES) {
     const b = document.createElement('button');
@@ -139,6 +158,68 @@
   full.textContent = 'Full screen';
   full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   bar.append(full);
+  // Segments: a checkbox each, with a dot for ready, loading, failed or nothing to show here.
+  const segBtn = document.createElement('button');
+  segBtn.textContent = 'Segments';
+  segBtn.setAttribute('aria-expanded', 'false');
+  const menu = document.createElement('div');
+  menu.className = 'seg-menu';
+  menu.hidden = true;
+  const dots = {};
+  for (const sg of SEGMENTS) {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = !segments || segments.includes(sg.id);
+    c.onchange = () => {
+      const on = [...menu.querySelectorAll('input')].filter((x) => x.checked).map((x) => x.value);
+      segments = on.length === SEGMENTS.length ? null : on;
+      try { segments ? localStorage.setItem(SEG_KEY, on.join(',')) : localStorage.removeItem(SEG_KEY); } catch { /* storage blocked */ }
+      if (q.has('pages')) {
+        if (segments) q.set('pages', on.join(',')); else q.delete('pages');
+        history.replaceState(null, '', `?${q}`);
+      }
+    };
+    c.value = sg.id;
+    const d = document.createElement('span');
+    d.className = 'dot loading';
+    dots[sg.id] = d;
+    l.append(c, d, sg.name);
+    menu.append(l);
+  }
+  segBtn.onclick = () => {
+    menu.hidden = !menu.hidden;
+    segBtn.setAttribute('aria-expanded', String(!menu.hidden));
+  };
+  function showStatus() {
+    const st = segmentStatus(data);
+    const words = { ready: 'Ready', loading: 'Loading', failed: 'Could not load', none: 'Nothing to show here' };
+    for (const [id, d] of Object.entries(dots)) {
+      d.className = `dot ${st[id]}`;
+      d.title = words[st[id]];
+    }
+  }
+  bar.append(segBtn, menu);
+  // Sound: the internet radio set in Family & settings, when there is one.
+  const audio = new Audio();
+  audio.preload = 'none';
+  let soundOn = false;
+  const sound = document.createElement('button');
+  const radioSrc = () => `/channel/radio/${theme}${q.get('key') ? `?key=${encodeURIComponent(q.get('key'))}` : ''}`;
+  function playRadio() {
+    if (!soundOn || !RADIO.includes(theme)) return audio.pause();
+    const src = new URL(radioSrc(), location.href).href;
+    if (audio.src !== src) audio.src = src;
+    audio.play().catch(() => {});
+  }
+  sound.onclick = () => {
+    soundOn = !soundOn;
+    sound.textContent = soundOn ? '🔊 Sound on' : '🔈 Sound';
+    playRadio();
+  };
+  sound.textContent = '🔈 Sound';
+  sound.title = 'Play the channel music';
+  if (RADIO.length) bar.append(sound);
   const tv = document.createElement('a');
   tv.textContent = 'TV playlist (M3U)';
   tv.title = 'Add this link to BingeBandit, Jellyfin, Plex or VLC to watch the channel as live TV';

@@ -144,6 +144,12 @@ export function loadConfig(env = process.env) {
       idleSeconds: Math.max(15, num(env.CHANNEL_IDLE_SECONDS, 60)),
       maxStreams: Math.max(1, num(env.CHANNEL_MAX_STREAMS, 4)),
       musicDir: env.CHANNEL_MUSIC_DIR || path.join(dataDir, 'channel-music'),
+      // Internet radio for the music: one stream for every theme, and/or theme=url pairs.
+      musicUrl: /^https?:\/\//i.test(env.CHANNEL_MUSIC_URL || '') ? env.CHANNEL_MUSIC_URL.trim() : '',
+      musicUrls: musicUrlMap(env.CHANNEL_MUSIC_URLS),
+      musicVolume: Math.min(200, Math.max(0, num(env.CHANNEL_MUSIC_VOLUME, 100))),
+      // Which segments play (blank = all of them).
+      segments: (env.CHANNEL_SEGMENTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
       // The address IPTV apps should use, when the server sits behind a proxy that hides it.
       publicUrl: env.CHANNEL_PUBLIC_URL || '',
     },
@@ -162,4 +168,14 @@ export function loadOrCreateSecret(cfg) {
   const secret = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(file, secret, { mode: 0o600 });
   return secret;
+}
+
+/** "retro=https://a, vhs=https://b" to { retro: 'https://a', vhs: 'https://b' }. */
+export function musicUrlMap(text = '') {
+  const out = {};
+  for (const part of String(text || '').split(/[,\n]/)) {
+    const m = /^\s*([a-z0-9]+)\s*=\s*(https?:\/\/\S+)\s*$/i.exec(part);
+    if (m) out[m[1].toLowerCase()] = m[2];
+  }
+  return out;
 }

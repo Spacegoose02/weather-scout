@@ -301,10 +301,13 @@ Setup, signing keys and install steps are in [docs/APPS.md](docs/APPS.md).
 
 ### Weather Scout Channel (live TV)
 
-**`/channel`** (or the 📺 TV button) plays a looping, TV-style local forecast with eight themes (Retro 90s,
-Rocky Kids, Night, Synthwave, Amber Terminal, Deep Ocean, Snow Day, Sunrise): current conditions, alerts,
-a local radar loop with storm tracks and lightning, the forecaster's words, the next 12 hours, five days,
-air, sun and moon, and Rocky's Corner, with a crawl along the bottom. Leave it on a spare screen, or
+**`/channel`** (or the 📺 TV button) plays a looping, TV-style local forecast with fourteen themes (Retro 90s,
+Rocky Kids, Night, Synthwave, Amber Terminal, Deep Ocean, Snow Day, Sunrise, Blue Skies 90s, Clear Day 2000s,
+Teletext, VHS Tape, Groovy 70s, Arcade): current conditions, alerts, local radar with storm tracks and
+lightning (an old-school gray county map on the retro themes), future radar, latest observations, the
+next 12 hours, the forecaster's words, regional maps, five days, a travel forecast, the almanac, climate
+records, the SPC severe outlook and Rocky's Corner, with a crawl along the bottom. Pick the segments with
+checkboxes, and play your own internet radio under it. Leave it on a spare screen, or
 add `/channel/playlist.m3u` and `/channel/guide.xml` to BingeBandit (Server → Live TV), Jellyfin or
 any IPTV app to get one live channel per theme with a guide. Streams start when someone tunes in and
 stop when nobody is watching. Details, music and settings: [docs/CHANNEL.md](docs/CHANNEL.md).

@@ -21,6 +21,7 @@ const GROUPS = [
   { id: 'homeassistant', title: '🏡 Home Assistant', intro: 'Send the weather to Home Assistant over MQTT (sensors appear on their own) and/or straight to its REST API.' },
   { id: 'email', title: '📧 Email alerts', intro: 'A second way warnings get through, for family without the app (grandparents, a sitter). Weather Scout emails them when the National Weather Service warns their place. It sends through your own email account’s outgoing mail server.' },
   { id: 'school', title: '🏫 School closings', intro: 'There is no free national list of school closings, so point Weather Scout at your district’s own closings page or news feed. The School tomorrow card shows what it finds next to the snow day meter, and devices with 🏫 school alerts on get a notification.' },
+  { id: 'channel', title: '📺 Weather Scout Channel', intro: 'The looping TV forecast (the 📺 TV button, and the channels in BingeBandit or any IPTV app). Play your own internet radio under it, and pick which segments the TV streams show. Saving restarts any channel that is playing, so the new music starts right away.' },
   { id: 'apps', title: '🔔 Alerts, sign-out & Android app', intro: '' },
 ];
 const TEST_LABEL = { email: 'Send a test email', school: 'Check now', ambient: 'Test Ambient', tempest: 'Test Tempest', mqtt: 'Test MQTT', homeassistant: 'Test Home Assistant', webcams: 'Test Webcams key' };
