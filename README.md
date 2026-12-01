@@ -209,6 +209,7 @@ from free, official data sources.
   closings page or RSS feed and it reads closed, delayed, early dismissal or virtual-day notices that
   name a day, next to the snow day meter. An admin can also set the status by hand.
 - Installable as a phone/desktop app (PWA manifest with Rocky app icons), light and dark themes.
+- A Christmas look all December: Rocky in a Santa hat, holiday sweater and candy cane, twinkling lights and snow (Rocky's Christmas by day, Christmas Eve at night). It comes on for "Match my device" and "Let Rocky pick" and can be switched off in Settings → Colors; the Android widget turns red and green too.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for everything else on the board and when it lands,
 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together.
@@ -301,9 +302,9 @@ Setup, signing keys and install steps are in [docs/APPS.md](docs/APPS.md).
 
 ### Weather Scout Channel (live TV)
 
-**`/channel`** (or the 📺 TV button) plays a looping, TV-style local forecast with fourteen themes (Retro 90s,
+**`/channel`** (or the 📺 TV button) plays a looping, TV-style local forecast with fifteen themes (Retro 90s,
 Rocky Kids, Night, Synthwave, Amber Terminal, Deep Ocean, Snow Day, Sunrise, Blue Skies 90s, Clear Day 2000s,
-Teletext, VHS Tape, Groovy 70s, Arcade): current conditions, alerts, local radar with storm tracks and
+Teletext, VHS Tape, Groovy 70s, Arcade, Rocky's Christmas): current conditions, alerts, local radar with storm tracks and
 lightning (an old-school gray county map on the retro themes), future radar, latest observations, the
 next 12 hours, the forecaster's words, regional maps, five days, a travel forecast, the almanac, climate
 records, the SPC severe outlook and Rocky's Corner, with a crawl along the bottom. Pick the segments with

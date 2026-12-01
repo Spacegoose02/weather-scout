@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.DateFormat;
+import java.util.Calendar;
 import java.util.Date;
 
 /**
@@ -31,6 +32,12 @@ public class WeatherWidget extends AppWidgetProvider {
     static final String ACTION_REFRESH = "app.weatherscout.android.WIDGET_REFRESH";
     static final String PREFS = "weather_widget";
     static final String KEY_APP_KEY = "app_key";
+    /** The red-and-green Christmas look in December (on unless switched off in the widget setup). */
+    static final String KEY_HOLIDAYS = "holidays";
+
+    static boolean christmasLook(SharedPreferences prefs) {
+        return prefs.getBoolean(KEY_HOLIDAYS, true) && Calendar.getInstance().get(Calendar.MONTH) == Calendar.DECEMBER;
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -77,6 +84,10 @@ public class WeatherWidget extends AppWidgetProvider {
         Intent setup = new Intent(context, WidgetSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.widget_setup, PendingIntent.getActivity(context, 2, setup, flags));
 
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean xmas = christmasLook(prefs);
+        v.setInt(R.id.widget_root, "setBackgroundResource", xmas ? R.drawable.widget_background_christmas : R.drawable.widget_background);
+
         if (base == null) {
             v.setTextViewText(R.id.widget_label, context.getString(R.string.widgetNoServer));
             v.setTextViewText(R.id.widget_rain, "");
@@ -84,13 +95,12 @@ public class WeatherWidget extends AppWidgetProvider {
             return v;
         }
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String key = prefs.getString(KEY_APP_KEY, "");
         try {
             JSONObject d = fetch(base + "api/connect/widget", key);
             v.setTextViewText(R.id.widget_temp, d.optString("temp", "--"));
             v.setTextViewText(R.id.widget_label, d.optString("label", ""));
-            v.setTextViewText(R.id.widget_place, d.optString("place", ""));
+            v.setTextViewText(R.id.widget_place, (xmas ? "🎄 " : "") + d.optString("place", ""));
             v.setTextViewText(R.id.widget_rain, d.optString("rainSoon", ""));
             v.setTextViewText(R.id.widget_hilo, d.optString("hiLo", ""));
             boolean alert = d.optBoolean("hasAlert", false);

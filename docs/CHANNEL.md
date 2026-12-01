@@ -63,6 +63,7 @@ For the TV streams, set **Segments on the TV streams** in Family & settings →
 | VHS Tape | `vhs` | The VCR's blue screen, PLAY in the corner and tracking lines |
 | Groovy 70s | `groovy` | Orange, brown and mustard stripes with rounded panels |
 | Arcade | `arcade` | Neon pixel borders over a streaming starfield |
+| Rocky's Christmas | `christmas` | Snow on a starry Christmas night, twinkling lights, candy-cane stripes, and Rocky in his Santa hat, holiday sweater and candy cane |
 
 The retro themes (Retro 90s, Amber Terminal, Blue Skies 90s, Teletext, VHS Tape,
 Groovy 70s, Arcade) use the old-school gray county map for the radar and the
@@ -83,8 +84,8 @@ Press **📺 TV** in the app's top bar (it opens the channel for the place you'r
 1. In BingeBandit open **Server → Live TV** and add a source:
    - **M3U playlist:** `http://YOUR-SERVER:8080/channel/playlist.m3u`
    - **XMLTV guide:** `http://YOUR-SERVER:8080/channel/guide.xml`
-2. Fourteen channels appear in the *Weather Scout* group, one per theme (channel
-   numbers 900 to 913), each with an hour-by-hour guide that describes the
+2. Fifteen channels appear in the *Weather Scout* group, one per theme (channel
+   numbers 900 to 914; Rocky's Christmas is 914), each with an hour-by-hour guide that describes the
    forecast for that hour.
 
 Use the address BingeBandit can reach Weather Scout at. The playlist builds its

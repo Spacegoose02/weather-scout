@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -15,7 +16,8 @@ import android.widget.TextView;
 /**
  * Setup for the home-screen widget. Only needed when your server requires
  * sign-in (AUTH_REQUIRED): paste an app key from Family & settings, Connected
- * apps. Otherwise just press Done.
+ * apps. Otherwise just press Done. It also has the switch for the widget's
+ * Christmas look in December.
  */
 public class WidgetSetupActivity extends Activity {
     @Override
@@ -43,10 +45,18 @@ public class WidgetSetupActivity extends Activity {
         key.setText(prefs.getString(WeatherWidget.KEY_APP_KEY, ""));
         box.addView(key, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        CheckBox holidays = new CheckBox(this);
+        holidays.setText(R.string.widgetHolidays);
+        holidays.setChecked(prefs.getBoolean(WeatherWidget.KEY_HOLIDAYS, true));
+        box.addView(holidays);
+
         Button done = new Button(this);
         done.setText(R.string.widgetSetupDone);
         done.setOnClickListener((view) -> {
-            prefs.edit().putString(WeatherWidget.KEY_APP_KEY, key.getText().toString().trim()).apply();
+            prefs.edit()
+                .putString(WeatherWidget.KEY_APP_KEY, key.getText().toString().trim())
+                .putBoolean(WeatherWidget.KEY_HOLIDAYS, holidays.isChecked())
+                .apply();
             WeatherWidget.updateAll(this);
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
             finish();

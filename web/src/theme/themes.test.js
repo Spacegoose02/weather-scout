@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { THEMES, GROUPS, resolveTheme, weatherTheme, themeById } from './themes.js';
+import { THEMES, GROUPS, resolveTheme, weatherTheme, themeById, isChristmasSeason } from './themes.js';
 
 const w = (current, alerts = [], temp = '°F') => ({ forecast: { current, units: { temp } }, alerts });
 
@@ -23,9 +23,34 @@ describe('themes', () => {
     expect(resolveTheme('nope').id).toBe('light');
   });
 
+  const nov = new Date(2026, 10, 15, 12);
+  const dec = new Date(2026, 11, 24, 12);
+
   it('auto follows the device', () => {
-    expect(resolveTheme('auto', { systemDark: true }).id).toBe('dark');
-    expect(resolveTheme(undefined, { systemDark: false }).id).toBe('light');
+    expect(resolveTheme('auto', { systemDark: true, now: nov }).id).toBe('dark');
+    expect(resolveTheme(undefined, { systemDark: false, now: nov }).id).toBe('light');
+  });
+
+  it('December puts on the Christmas look, unless it is switched off', () => {
+    expect(isChristmasSeason(dec)).toBe(true);
+    expect(isChristmasSeason(new Date(2027, 0, 1))).toBe(false);
+    expect(resolveTheme('auto', { now: dec }).id).toBe('rocky-christmas');
+    expect(resolveTheme('auto', { now: dec }).why).toMatch(/Santa hat/);
+    expect(resolveTheme('auto', { now: dec, systemDark: true }).id).toBe('rocky-christmas-eve');
+    expect(resolveTheme('auto', { now: dec, holidays: false }).id).toBe('light');
+    expect(resolveTheme('weather', { now: dec, weather: w({ code: 0, isDay: true }) }).id).toBe('rocky-christmas');
+    expect(resolveTheme('weather', { now: dec, weather: w({ code: 0, isDay: false }) }).id).toBe('rocky-christmas-eve');
+    expect(resolveTheme('weather', { now: dec, holidays: false, weather: w({ code: 73, isDay: true }) }).id).toBe('rocky-snow');
+    // A picked theme stays, and storm alert colors still win.
+    expect(resolveTheme('aurora', { now: dec }).id).toBe('aurora');
+    expect(resolveTheme('weather', { now: dec, weather: w({ code: 95 }, [{ event: 'Tornado Warning' }]) }).id).toBe('tornado');
+  });
+
+  it('the Christmas themes dress Rocky for Christmas', () => {
+    for (const id of ['rocky-christmas', 'rocky-christmas-eve']) {
+      expect(themeById(id).group).toBe('holiday');
+      expect(themeById(id).outfit).toEqual(['christmas-sweater', 'santa-hat', 'candy-cane']);
+    }
   });
 
   it('a picked theme stays put whatever the weather', () => {
@@ -59,6 +84,6 @@ describe('themes', () => {
   });
 
   it('"Let Rocky pick" waits on the device setting until weather loads', () => {
-    expect(resolveTheme('weather', { systemDark: true }).id).toBe('dark');
+    expect(resolveTheme('weather', { systemDark: true, now: nov }).id).toBe('dark');
   });
 });

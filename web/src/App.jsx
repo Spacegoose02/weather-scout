@@ -109,7 +109,7 @@ export default function App() {
   const badgeCount = Object.keys(kidData.data.badges || {}).length;
   const lightningOn = !!config?.lightning?.enabled;
   const lightningMiles = lightningOn ? (prefs.lightningMiles ?? DEFAULT_ALERT_MILES) : 0;
-  const theme = useTheme(prefs.theme, weather);
+  const theme = useTheme(prefs.theme, weather, { holidays: prefs.holidays !== false });
   useA11y(prefs.a11y);
   const chasers = { mode: popupMode(prefs.chaserPopups), onChange: (m) => setPrefs({ chaserPopups: m }) };
 
@@ -282,7 +282,7 @@ export default function App() {
           onUnits={(u) => setPrefs({ units: u })}
           language={language}
           onLanguage={(l) => setPrefs({ lang: l })}
-          theme={{ value: prefs.theme || 'auto', why: theme.why, onChange: (t) => setPrefs({ theme: t }) }}
+          theme={{ value: prefs.theme || 'auto', why: theme.why, onChange: (t) => setPrefs({ theme: t }), holidays: prefs.holidays !== false, onHolidays: (on) => setPrefs({ holidays: on }) }}
           a11y={{ value: prefs.a11y, onChange: (a) => setPrefs({ a11y: a }) }}
           places={{ list: prefs.saved || [], onChange: (list) => setPrefs({ saved: list }) }}
           onProfile={() => setModal('profile')}

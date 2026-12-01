@@ -86,6 +86,22 @@ test('every theme draws a full frame, with or without weather', async () => {
   assert.match(crawlText(data), /Tornado Warning/);
 });
 
+test('the Christmas channel shows Rocky in his Christmas outfit', () => {
+  const read = (n) => decodePng(fs.readFileSync(new URL(`../../web/public/rocky/${n}`, import.meta.url)));
+  const rocky = { default: read('rocky.png'), christmas: read('rocky-christmas.png') };
+  assert.equal(rocky.christmas.width, rocky.default.width);
+  assert.equal(THEME_IDS.at(-1), 'christmas'); // a new channel number (914); the others keep theirs
+  const data = { location: { name: 'Home' }, current: { temp: 30, icon: 'snow', label: 'Snow' }, hourly: [], daily: [], periods: [], alerts: [], kid: { fact: 'Snowflakes have six sides.' } };
+  const t = runningOrder(data).slice(0, runningOrder(data).findIndex((p) => p.id === 'rocky')).reduce((s, p) => s + p.ms, 0) + 2000;
+  const pick = (theme, art) => renderFrame({ data, theme, t, rocky: art }).data;
+  // Same frame with only the Christmas picture swapped: the Christmas theme uses it, Rocky Kids doesn't.
+  const swapped = { default: rocky.default, christmas: rocky.default };
+  assert.notDeepEqual(pick('christmas', rocky), pick('christmas', swapped));
+  assert.deepEqual(pick('kids', rocky), pick('kids', swapped));
+  // One plain picture still works for every theme.
+  assert.equal(pick('christmas', rocky.default).length, WIDTH * HEIGHT * 4);
+});
+
 test('the channel data comes from the home location and needs a key when sign-in is on', async () => {
   const { app } = await testApp();
   const r = await app.inject('/channel/data.json');

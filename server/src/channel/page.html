@@ -107,18 +107,21 @@
     if (saved) segments = saved.split(',').filter((id) => SEGMENTS.some((s) => s.id === id));
   } catch { /* storage blocked */ }
 
-  // Rocky, as plain pixels for the painter.
-  let rocky = null;
-  const img = new Image();
-  img.onload = () => {
-    const c = document.createElement('canvas');
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
-    const x = c.getContext('2d');
-    x.drawImage(img, 0, 0);
-    rocky = x.getImageData(0, 0, c.width, c.height);
-  };
-  img.src = '/rocky/rocky.png';
+  // Rocky, as plain pixels for the painter: his everyday look and his
+  // Christmas outfit (the Christmas theme asks for that one).
+  const rocky = {};
+  for (const [outfit, src] of [['default', '/rocky/rocky.png'], ['christmas', '/rocky/rocky-christmas.png']]) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      rocky[outfit] = x.getImageData(0, 0, c.width, c.height);
+    };
+    img.src = src;
+  }
 
   // Draw at up to 30 frames a second. The show runs on the wall clock, so every
   // screen (and the TV stream) is on the same page at the same moment.

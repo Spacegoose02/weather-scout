@@ -6,7 +6,8 @@ const dark = () => typeof window !== 'undefined' && window.matchMedia?.('(prefer
 
 // Puts the chosen theme on <html data-theme> and keeps "Match my device" and
 // "Let Rocky pick" up to date as the device setting or the weather changes.
-export function useTheme(choice, weather) {
+// holidays: false turns off the automatic Christmas look in December.
+export function useTheme(choice, weather, { holidays = true } = {}) {
   const [systemDark, setSystemDark] = useState(dark);
 
   useEffect(() => {
@@ -17,7 +18,7 @@ export function useTheme(choice, weather) {
     return () => mq.removeEventListener?.('change', on);
   }, []);
 
-  const resolved = resolveTheme(choice, { weather, systemDark });
+  const resolved = resolveTheme(choice, { weather, systemDark, holidays });
 
   useEffect(() => {
     const root = document.documentElement;
