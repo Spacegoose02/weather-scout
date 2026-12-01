@@ -199,7 +199,10 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     point: (l) => cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl })),
     scorecard: cachedScorecard,
   });
-  const forecast = (l) => cache.wrap(key('fc', l), 10 * MIN, () => forecastService.get(l));
+  // Fresh for 10 minutes; after that the saved forecast is served right away (up
+  // to an hour) while a new one is fetched in the background, so the app's
+  // 10-minute refresh never waits on Open-Meteo, the NWS and the blend.
+  const forecast = (l) => cache.wrapStale(key('fc', l), 10 * MIN, 60 * MIN, () => forecastService.get(l));
   // US places: NWS. Elsewhere (the NWS points lookup says 404): Environment Canada or MeteoAlarm.
   const intlAlerts = new IntlAlerts({ fetchImpl, cache, userAgent: cfg.nwsUserAgent, log: app.log });
   const outsideUs = async (l) => {

@@ -110,9 +110,23 @@ async function markSaved(res, reason) {
   return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers });
 }
 
+const API_RETRY_MS = 1000;
+
+// A request that fails outright (Wi-Fi blip, a laptop waking up, the container
+// restarting, a dropped keep-alive connection) is asked once more before the
+// app is told the server can't be reached. One hiccup isn't an outage.
+async function fetchOnceMore(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    await new Promise((resolve) => { setTimeout(resolve, API_RETRY_MS); });
+    return fetch(request);
+  }
+}
+
 async function api(event) {
   const cache = await caches.open(API);
-  const net = fetch(event.request).then(async (res) => {
+  const net = fetchOnceMore(event.request).then(async (res) => {
     if (res.ok) {
       const headers = new Headers(res.headers);
       headers.set('x-saved-at', new Date().toISOString());
