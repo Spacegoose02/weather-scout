@@ -110,6 +110,12 @@ export const SETTINGS = [
   { key: 'SCHOOL_NAME', group: 'school', label: 'School or district name', placeholder: 'Henrico County Public Schools', max: 100 },
   { key: 'SCHOOL_STATUS_URL', group: 'school', label: 'Where the district posts closings', url: ['http:', 'https:'], placeholder: 'https://www.example.k12.va.us/closings', test: 'school', help: 'The district’s closings page, alerts page or news feed (RSS). Checked every 10 minutes for closed, delayed, early dismissal or virtual-day wording that names a day. Use Check now to see what it finds.' },
 
+  // ---- the Weather Scout Channel ----
+  { key: 'CHANNEL_MUSIC_URL', group: 'channel', label: 'Radio stream for the music', url: ['http:', 'https:'], placeholder: 'https://radio.example.com/stream.mp3', max: 500, help: 'An internet radio stream (Icecast, Shoutcast, an .mp3, .aac or .m3u8 link) that plays under every channel, on the TV streams and behind the Sound button in the browser. Blank uses the files in channel-music, or silence.' },
+  { key: 'CHANNEL_MUSIC_URLS', group: 'channel', label: 'A different station per theme', placeholder: 'retro=https://radio.example.com/synth, vhs=https://radio.example.com/lofi', max: 2000, pattern: /^\s*(?:[a-z0-9]+\s*=\s*https?:\/\/[^\s,]+\s*(?:[,\n]\s*|$))*$/i, help: 'Optional theme=link pairs, separated by commas. A theme without one uses the stream above.' },
+  { key: 'CHANNEL_MUSIC_VOLUME', group: 'channel', label: 'Music volume (%)', range: [0, 200], integer: true, placeholder: '100' },
+  { key: 'CHANNEL_SEGMENTS', group: 'channel', label: 'Segments on the TV streams', max: 300, pattern: /^[a-z,\s]*$/i, placeholder: 'all of them', help: 'Blank plays every segment. Or list the ones to play, like now,radar,future,local,hourly,extended. The browser page has its own checkboxes.' },
+
   // ---- alerts, sign-in and apps ----
   { key: 'PUSH_ENABLED', group: 'apps', label: 'Severe weather push alerts', options: ['true', 'false'], choices: ['On', 'Off'] },
   { key: 'PUSH_POLL_SECONDS', group: 'apps', label: 'Check alerts every (seconds)', range: [60, 3600], integer: true, placeholder: '120' },
@@ -161,7 +167,7 @@ export function validate(key, raw) {
 
 // The parts of the live config that saved settings can change. Services keep
 // references to these objects, so they are updated in place.
-const LIVE_OBJECTS = ['ai', 'tts', 'youtube', 'defaultLocation', 'windy', 'android', 'stations', 'homeAssistant', 'push', 'lightning', 'mapDefaults'];
+const LIVE_OBJECTS = ['ai', 'tts', 'youtube', 'defaultLocation', 'windy', 'android', 'stations', 'homeAssistant', 'push', 'lightning', 'mapDefaults', 'channel'];
 
 export class Settings {
   constructor(db, cfg) {

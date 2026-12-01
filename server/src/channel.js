@@ -1,6 +1,6 @@
 // The Weather Scout Channel: a looping, TV-style local forecast.
 //
-//   /channel                     the show in a browser, full screen (?theme=retro|kids|night|synthwave)
+//   /channel                     the show in a browser, full screen (?theme=retro|kids|..., ?pages=now,radar,...)
 //   /channel/data.json           what the show draws (the home location, or ?lat=&lon=)
 //   /channel/playlist.m3u        one live channel per theme, for IPTV apps (BingeBandit, Jellyfin, Plex, VLC...)
 //   /channel/guide.xml           an XMLTV guide for those channels
@@ -24,12 +24,16 @@ import { renderFrame, WIDTH, HEIGHT, plain } from '../../shared/channel/show.js'
 import { THEMES, THEME_IDS } from '../../shared/channel/themes.js';
 import { decodePng } from './channel/png.js';
 import { buildBasemap } from './channel/radar.js';
+import { vectorMap } from './channel/vectormap.js';
+import { mapView } from '../../shared/channel/maps.js';
+import { SEGMENTS } from '../../shared/channel/show.js';
+import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
 
 const MIN = 60_000;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHARED = path.resolve(HERE, '../../shared/channel');
-const SCRIPTS = new Set(['show.js', 'raster.js', 'icons.js', 'themes.js', 'fonts.js', 'radar.js']);
+const SCRIPTS = new Set(['show.js', 'raster.js', 'icons.js', 'themes.js', 'fonts.js', 'radar.js', 'maps.js', 'places.js']);
 const MUSIC = /\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i;
 
 // ---- the data the show draws ---------------------------------------------------
@@ -63,7 +67,7 @@ export function periodsFromDaily(daily = [], units = {}) {
 }
 
 /** Trim the app's weather down to what the channel shows. */
-export function channelPayload({ location, forecast: fc, alerts = [], air = null, text = null, kid = null, moon = null, radar = null, cells = null, lightning = null, outlook = null }) {
+export function channelPayload({ location, forecast: fc, alerts = [], air = null, text = null, kid = null, moon = null, radar = null, cells = null, lightning = null, outlook = null, observations = null, regional = null, travel = null, climate = null, lower48 = null }) {
   const nws = text?.available ? text.periods : [];
   const periods = nws.length
     ? nws.slice(0, 6).map((p) => ({ name: p.name, text: p.detailed || p.short, icon: iconFromText(p.short || p.detailed), isDay: p.isDaytime }))
@@ -79,7 +83,7 @@ export function channelPayload({ location, forecast: fc, alerts = [], air = null
     periods,
     alerts: alerts.slice(0, 4).map((a) => ({ event: a.event, headline: a.headline, severity: a.severity, kid: a.kid || null })),
     air: air?.aqi != null ? { aqi: air.aqi, label: air.category?.label || null, color: air.category?.color || null } : null,
-    moon: moon ? pick(moon, ['name', 'illumination', 'waxing', 'daysToFull']) : null,
+    moon: moon ? pick(moon, ['name', 'illumination', 'waxing', 'daysToFull', 'phases']) : null,
     kid: kid ? {
       fact: kid.fact?.text || null,
       playground: kid.playground ? { rating: kid.playground.rating, label: kid.playground.label, reasons: kid.playground.reasons || [] } : null,
@@ -101,6 +105,20 @@ export function channelPayload({ location, forecast: fc, alerts = [], air = null
     })) : null,
     lightning: lightning || null,
     outlook: outlook || null,
+    observations: observations ? observations.slice(0, 8) : null,
+    regional: regional ? regional.map((r) => ({ code: r.code, city: r.city, lat: r.lat, lon: r.lon, now: r.now, tomorrow: r.days?.[1] || null })) : null,
+    travel: travel ? travel.map((r) => ({ code: r.code, city: r.city, state: r.state, days: (r.days || []).slice(0, 3) })) : null,
+    climate: climate ? {
+      label: climate.label || null,
+      since: climate.since ?? null,
+      normal: climate.normal ? pick(climate.normal, ['high', 'low', 'precip', 'rainChance']) : null,
+      records: climate.records ? pick(climate.records, ['warmestHigh', 'coolestHigh', 'warmestLow', 'coldestLow', 'wettest', 'snowiest']) : null,
+      lastYear: climate.years?.[0] ? pick(climate.years[0], ['year', 'high', 'low', 'precip', 'snow', 'label']) : null,
+      today: climate.compare ? pick(climate.compare, ['high', 'low', 'diff', 'words', 'record']) : null,
+      station: climate.official?.station?.name || null,
+      source: climate.source || null,
+    } : null,
+    lower48,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -155,7 +173,11 @@ export class ChannelStreamer {
    */
   constructor({ cfg, getData, log, spawnImpl = spawn, dir, rocky = null, getMap = null }) {
     this.getMap = getMap;
-    this.map = null;
+    // Map pictures by view key: { map } once drawn, { map: null } while drawing.
+    this.maps = new Map();
+    this.mapFor = (v) => this.#mapFor(v);
+    // Radio streams that just failed, so a broken link doesn't stop the channel.
+    this.radioDown = new Map();
     this.cfg = cfg;
     this.getData = getData;
     this.log = log;
@@ -183,15 +205,38 @@ export class ChannelStreamer {
     try {
       this.data = await this.getData();
       this.dataAt = Date.now();
-      const r = this.data?.radar;
-      if (r && this.getMap) {
-        this.getMap(r.box, r.map).then((m) => { this.map = m; }).catch(() => { this.map = null; });
-      }
     } catch (err) {
       this.log?.warn({ err: err.message }, 'channel: could not refresh the weather');
       this.dataAt = Date.now() - 4 * MIN; // try again in a minute
     }
     return this.data;
+  }
+
+  #mapFor(v) {
+    if (!v || !this.getMap) return null;
+    const hit = this.maps.get(v.key);
+    if (hit) return hit.map;
+    if (this.maps.size > 24) this.maps.delete(this.maps.keys().next().value);
+    const entry = { map: null };
+    this.maps.set(v.key, entry);
+    this.getMap(v).then((m) => { entry.map = m; }).catch(() => {
+      setTimeout(() => this.maps.delete(v.key), 10 * MIN).unref?.();
+    });
+    return null;
+  }
+
+  /** The internet radio stream for a theme, if one is set and it hasn't just failed. */
+  radioFor(theme) {
+    const url = this.opts.musicUrls?.[theme] || this.opts.musicUrl || '';
+    if (!url) return '';
+    const down = this.radioDown.get(url);
+    return down && Date.now() - down < 5 * MIN ? '' : url;
+  }
+
+  /** Segments for the TV streams (blank setting = all). */
+  segments() {
+    const list = (this.opts.segments || []).filter((id) => SEGMENTS.some((x) => x.id === id));
+    return list.length ? list : null;
   }
 
   musicFiles() {
@@ -202,10 +247,14 @@ export class ChannelStreamer {
     }
   }
 
-  ffmpegArgs(outDir) {
+  ffmpegArgs(outDir, theme = '') {
     const { fps, videoBitrate } = this.opts;
-    const music = this.musicFiles();
-    const audio = music.length
+    const radio = this.radioFor(theme);
+    const music = radio ? [] : this.musicFiles();
+    const volume = (this.opts.musicVolume ?? 100) / 100;
+    const audio = radio
+      ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '10', '-thread_queue_size', '1024', '-i', radio]
+      : music.length
       ? (() => {
         const list = path.join(outDir, 'music.txt');
         fs.writeFileSync(list, music.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n'));
@@ -217,6 +266,7 @@ export class ChannelStreamer {
       '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${HEIGHT}`, '-framerate', String(fps), '-i', 'pipe:0',
       ...audio,
       '-map', '0:v', '-map', '1:a',
+      ...(volume !== 1 && (radio || music.length) ? ['-filter:a', `volume=${volume}`] : []),
       '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
       '-g', String(fps * 2), '-keyint_min', String(fps * 2), '-sc_threshold', '0',
       '-b:v', videoBitrate, '-maxrate', videoBitrate, '-bufsize', '4M',
@@ -254,7 +304,8 @@ export class ChannelStreamer {
 
   async #start(s) {
     await this.refresh();
-    const proc = this.spawn(this.opts.ffmpeg, this.ffmpegArgs(s.outDir), { stdio: ['pipe', 'ignore', 'pipe'] });
+    s.radio = this.radioFor(s.theme);
+    const proc = this.spawn(this.opts.ffmpeg, this.ffmpegArgs(s.outDir, s.theme), { stdio: ['pipe', 'ignore', 'pipe'] });
     s.proc = proc;
     let stderr = '';
     proc.stderr?.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
@@ -268,7 +319,11 @@ export class ChannelStreamer {
       proc.once('spawn', resolve);
     });
     proc.once('exit', (code) => {
-      if (!s.stopped) this.log?.warn({ code, stderr: stderr.trim().split('\n').slice(-3).join(' | ') }, `channel: ffmpeg for ${s.theme} stopped`);
+      if (!s.stopped) {
+        this.log?.warn({ code, stderr: stderr.trim().split('\n').slice(-3).join(' | ') }, `channel: ffmpeg for ${s.theme} stopped`);
+        // A radio stream that drops out: play without it for a while (the next start tries again).
+        if (s.radio) this.radioDown.set(s.radio, Date.now());
+      }
       this.stop(s.theme);
     });
     proc.stdin.on('error', () => {});
@@ -299,7 +354,7 @@ export class ChannelStreamer {
       }
       const at = t0 + (s.frame * 1000) / fps;
       if (Date.now() - this.dataAt > 5 * MIN) this.refresh();
-      renderFrame({ frame, data: this.data, theme: s.theme, t: at, now: new Date(at), rocky: this.rocky, map: this.map });
+      renderFrame({ frame, data: this.data, theme: s.theme, t: at, now: new Date(at), rocky: this.rocky, mapFor: this.mapFor, segments: this.segments() });
       s.frame++;
       // Copy: the frame is drawn again before FFmpeg may have read this one.
       const buf = Buffer.allocUnsafe(frame.data.byteLength);
@@ -340,8 +395,9 @@ export class ChannelStreamer {
     for (const s of [...this.streams.values()]) if (Date.now() - s.lastHit > idle) this.stop(s.theme);
   }
 
-  close() {
-    clearInterval(this.reaper);
+  /** Stop every stream (keepReaper: they may start again, for new settings). */
+  close({ keepReaper = false } = {}) {
+    if (!keepReaper) clearInterval(this.reaper);
     for (const t of [...this.streams.keys()]) this.stop(t);
   }
 }
@@ -351,28 +407,30 @@ export class ChannelStreamer {
  * channelData(query) resolves to the show's data (channelPayload) for the home
  * location, or for query.lat/lon. checkKey(header) validates an app key.
  */
-export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, spawnImpl, fetchImpl = fetch }) {
+export function registerChannel(app, { cfg, channelData, mapData = channelData, checkKey, rockyFile, spawnImpl, fetchImpl = fetch }) {
   let rocky = null;
   try {
     if (rockyFile) rocky = decodePng(fs.readFileSync(rockyFile));
   } catch (err) {
     app.log.warn({ err: err.message }, 'channel: could not read Rocky');
   }
-  // The street map under the radar, made once per area and kept on disk. A
-  // failure is remembered for 10 minutes so a missing map doesn't retry every frame.
+  // The map pictures: the street map (web tiles, kept on disk) and the drawn
+  // county and state maps. A failure is remembered for 10 minutes.
   const maps = new Map();
-  const getMap = (box, size) => {
-    const k = `${box.west},${box.south},${box.east},${box.north},${size.width}x${size.height}`;
-    const hit = maps.get(k);
+  const getMap = (v) => {
+    const hit = maps.get(v.key);
     if (hit && !(hit.failed && Date.now() - hit.failed > 10 * MIN)) return hit.promise;
     const entry = {};
-    entry.promise = buildBasemap(box, size.width, size.height, { fetchImpl, ffmpeg: cfg.channel.ffmpeg, cacheDir: path.join(cfg.dataDir, 'channel-cache'), log: app.log })
+    entry.promise = (v.style === 'street'
+      ? buildBasemap(v.box, v.width, v.height, { fetchImpl, ffmpeg: cfg.channel.ffmpeg, cacheDir: path.join(cfg.dataDir, 'channel-cache'), log: app.log })
+      : new Promise((resolve) => setImmediate(() => resolve(vectorMap(v.box, v.width, v.height, { style: v.style, counties: v.view.startsWith('radar') })))))
       .catch((err) => {
         entry.failed = Date.now();
-        app.log.warn({ err: err.message }, 'channel: no street map for the radar');
+        app.log.warn({ err: err.message }, `channel: no ${v.style} map`);
         throw err;
       });
-    maps.set(k, entry);
+    if (maps.size > 40) maps.delete(maps.keys().next().value);
+    maps.set(v.key, entry);
     return entry.promise;
   };
   const streamer = new ChannelStreamer({ cfg, getData: () => channelData({}), log: app.log, spawnImpl, rocky, getMap });
@@ -419,7 +477,9 @@ export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, sp
   app.get('/channel', { preHandler: guard, schema: { querystring: latLon } }, async (req, reply) => reply
     .header('cache-control', 'no-cache')
     .type('text/html; charset=utf-8')
-    .send(pageHtml.replace('__THEMES__', JSON.stringify(THEME_IDS.map((id) => ({ id, name: THEMES[id].name, blurb: THEMES[id].blurb }))))));
+    .send(pageHtml
+      .replace('__THEMES__', JSON.stringify(THEME_IDS.map((id) => ({ id, name: THEMES[id].name, blurb: THEMES[id].blurb }))))
+      .replace('__RADIO__', JSON.stringify(THEME_IDS.filter((id) => cfg.channel.musicUrls?.[id] || cfg.channel.musicUrl)))));
 
   app.get('/channel/js/:file', async (req, reply) => {
     const { file } = req.params;
@@ -427,21 +487,52 @@ export function registerChannel(app, { cfg, channelData, checkKey, rockyFile, sp
     return reply.header('cache-control', 'public, max-age=300').type('text/javascript; charset=utf-8').send(fs.readFileSync(path.join(SHARED, file)));
   });
 
-  // The radar's street map as raw RGBA pixels (gzip), for the browser page.
-  app.get('/channel/radar-map.bin', { preHandler: guard, schema: { querystring: latLon } }, async (req, reply) => {
-    const data = await channelData(req.query);
-    if (!data.radar) return reply.code(404).send({ error: 'No radar for this place.' });
+  // A map picture as raw RGBA pixels (gzip), for the browser page.
+  const mapQuery = {
+    type: 'object',
+    properties: {
+      ...latLon.properties,
+      view: { type: 'string', enum: ['radar', 'radar-wide', 'region', 'nation'] },
+      style: { type: 'string', enum: ['street', 'classic', 'dark'] },
+    },
+    required: ['view', 'style'],
+  };
+  app.get('/channel/map.bin', { preHandler: guard, schema: { querystring: mapQuery } }, async (req, reply) => {
+    const v = mapView(await mapData(req.query), req.query.view, req.query.style);
+    if (!v) return reply.code(404).send({ error: 'No map for this place.' });
     try {
-      const m = await getMap(data.radar.box, data.radar.map);
+      const m = await getMap(v);
       return reply
         .header('cache-control', 'private, max-age=3600')
         .header('content-encoding', 'gzip')
-        .header('x-map-size', `${m.width}x${m.height}`)
+        .header('x-map-key', v.key)
         .type('application/octet-stream')
         .send(zlib.gzipSync(Buffer.from(m.data.buffer, m.data.byteOffset, m.data.byteLength), { level: 6 }));
     } catch {
-      return reply.code(503).send({ error: 'The street map could not be loaded.' });
+      return reply.code(503).send({ error: 'The map could not be loaded.' });
     }
+  });
+
+  // The radio stream, passed through, so the browser can play it on an https page.
+  app.get('/channel/radio/:theme', { preHandler: guard }, async (req, reply) => {
+    const url = cfg.channel.musicUrls?.[req.params.theme] || cfg.channel.musicUrl;
+    if (!url) return reply.code(404).send({ error: 'No radio stream is set up for the channel.' });
+    const ctl = new AbortController();
+    req.raw.on('close', () => ctl.abort());
+    let res;
+    try {
+      res = await fetchImpl(url, { signal: ctl.signal, headers: { 'user-agent': 'WeatherScout (channel music)', 'icy-metadata': '0' } });
+    } catch {
+      return reply.code(502).send({ error: 'The radio stream could not be reached.' });
+    }
+    if (!res.ok || !res.body) return reply.code(502).send({ error: `The radio stream answered ${res.status}.` });
+    const type = res.headers.get('content-type') || 'audio/mpeg';
+    if (/mpegurl/i.test(type)) {
+      // A playlist (HLS or .m3u): hand the browser the stream's own address instead.
+      ctl.abort();
+      return reply.redirect(url);
+    }
+    return reply.header('cache-control', 'no-store').type(type).send(Readable.fromWeb(res.body).on('error', () => {}));
   });
 
   app.get('/channel/data.json', { preHandler: guard, schema: { querystring: latLon } }, async (req) => channelData(req.query));

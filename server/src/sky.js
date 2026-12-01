@@ -62,3 +62,10 @@ export function moonPhase(now = Date.now()) {
     kid: phase.kid,
   };
 }
+
+/** The next new, first quarter, full and last quarter moons, soonest first. */
+export function moonPhases(now = Date.now()) {
+  return [[0, 'New'], [90, 'First'], [180, 'Full'], [270, 'Last']]
+    .map(([angle, name]) => ({ name, time: new Date(nextAngle(angle, now)).toISOString() }))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}

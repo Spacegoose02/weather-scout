@@ -5,9 +5,9 @@ import * as history from './providers/history.js';
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
-export function registerHistory(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle }) {
-  app.get('/api/history/today', { schema: latLonSchema }, async (req) => {
-    const l = loc(req.query);
+/** "On this day" for a place (also used by the weather channel's Climate page). */
+export function historyToday({ cache, fetchImpl, forecast, settle }) {
+  return async (l) => {
     const fc = await settle(forecast(l));
     const today = fc?.daily?.[0] || null;
     // Today's date where the place is, not where the server is.
@@ -42,5 +42,10 @@ export function registerHistory(app, { cache, fetchImpl, latLonSchema, loc, fore
         source: official ? `NOAA ACIS (${official.station.name}) and Open-Meteo Historical (ERA5)` : 'Open-Meteo Historical (ERA5 reanalysis)',
       };
     });
-  });
+  };
+}
+
+export function registerHistory(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle }) {
+  const today = historyToday({ cache, fetchImpl, forecast, settle });
+  app.get('/api/history/today', { schema: latLonSchema }, async (req) => today(loc(req.query)));
 }

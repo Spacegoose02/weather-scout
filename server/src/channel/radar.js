@@ -7,6 +7,8 @@ import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { MOSAIC, cropPng, blockGrid, inCoverage } from '../radarcast.js';
 import { decodePng } from './png.js';
+import { estimateMotion } from '../../../shared/radarcast.js';
+import { MAP_AREA } from '../../../shared/channel/maps.js';
 
 const MIN = 60_000;
 const BLOCK = 4; // 0.02° cells, about 1.4 miles
@@ -15,7 +17,8 @@ export const RADAR_FRAMES = 6; // 30 minutes, one mosaic every 5
 
 /** The mosaic pixel window around a place, and the lat/lon box it covers. */
 export function radarWindow({ lat, lon }) {
-  const halfLon = Math.min(2.2, HALF_LAT / Math.cos((lat * Math.PI) / 180));
+  // Wide enough for the full-width retro radar; the close-up radar shows the middle.
+  const halfLon = Math.min(4.8, (HALF_LAT * (MAP_AREA.w / MAP_AREA.h)) / Math.cos((lat * Math.PI) / 180));
   const px = (deg) => Math.round(deg / MOSAIC.res);
   const cols = Math.round((MOSAIC.east - MOSAIC.west) / MOSAIC.res);
   const rows = Math.round((MOSAIC.north - MOSAIC.south) / MOSAIC.res);
@@ -33,21 +36,33 @@ export function radarWindow({ lat, lon }) {
   return { win: { x0, x1, y0, y1 }, box };
 }
 
-/** dBZ grid to one byte a cell: 0 = nothing, else dBZ - 4 (5 dBZ and up). */
+/**
+ * dBZ grid to one byte a cell (0 = nothing, else dBZ - 4, 5 dBZ and up), run
+ * length coded as [count, value] pairs, since most of a radar map is empty.
+ */
 export function encodeGrid(grid) {
-  const out = new Uint8Array(grid.w * grid.h);
-  for (let i = 0; i < out.length; i++) {
+  const n = grid.w * grid.h;
+  const out = [];
+  let prev = -1;
+  let run = 0;
+  for (let i = 0; i < n; i++) {
     const v = grid.data[i];
-    out[i] = Number.isFinite(v) && v >= 5 ? Math.min(255, Math.round(v) - 4) : 0;
+    const b = Number.isFinite(v) && v >= 5 ? Math.min(255, Math.round(v) - 4) : 0;
+    if (b === prev && run < 255) run++;
+    else {
+      if (run) out.push(run, prev);
+      prev = b;
+      run = 1;
+    }
   }
+  if (run) out.push(run, prev);
   return Buffer.from(out).toString('base64');
 }
 
-/** The radar loop for the channel, or null outside the lower 48 or when the mosaic can't be reached. */
-export const MAP_MAX = { width: 720, height: 500 };
 /** The radar window for a place, snapped to a quarter degree so nearby places share it. */
 export const radarFor = (place) => radarWindow({ lat: Math.round(place.lat * 4) / 4, lon: Math.round(place.lon * 4) / 4 });
 
+/** The radar loop for the channel, or null outside the lower 48 or when the mosaic can't be reached. */
 export async function radarLoop(nowcast, place, { frames = RADAR_FRAMES } = {}) {
   if (!inCoverage(place)) return null;
   const { win, box } = radarFor(place);
@@ -64,11 +79,20 @@ export async function radarLoop(nowcast, place, { frames = RADAR_FRAMES } = {}) 
   const ok = times.map((t, i) => [t, grids[i]]).filter(([, g]) => g);
   if (!ok.length) return null;
   const { w, h } = ok[0][1];
+  // Which way the rain is sliding (cells a minute), from the frames 10 minutes apart, for Future Radar.
+  let motion = null;
+  if (ok.length >= 3) {
+    const [ta, a] = ok[ok.length - 3];
+    const [tb, b] = ok[ok.length - 1];
+    const m = estimateMotion(a, b);
+    const mins = (tb - ta) / MIN;
+    if (m && mins > 0) motion = { dx: Math.round((m.dx / mins) * 1000) / 1000, dy: Math.round((m.dy / mins) * 1000) / 1000 };
+  }
   return {
     box,
     w,
     h,
-    map: mapSize(box, MAP_MAX.width, MAP_MAX.height),
+    motion,
     frames: ok.map(([t, g]) => ({ time: new Date(t).toISOString(), cells: encodeGrid(g) })),
     source: 'NEXRAD mosaic via Iowa Environmental Mesonet',
     credit: BASEMAP_CREDIT,
@@ -189,17 +213,4 @@ export async function buildBasemap(box, width, height, { fetchImpl, ffmpeg = 'ff
     }
   }
   return { width, height, data: out };
-}
-
-/** The map's size in pixels for the radar box, so it fits a w x h area with square miles. */
-export function mapSize(box, maxW, maxH) {
-  const midLat = (box.north + box.south) / 2;
-  const aspect = ((box.east - box.west) * Math.cos((midLat * Math.PI) / 180)) / (box.north - box.south);
-  let w = maxW;
-  let h = Math.round(w / aspect);
-  if (h > maxH) {
-    h = maxH;
-    w = Math.round(h * aspect);
-  }
-  return { width: w, height: h };
 }

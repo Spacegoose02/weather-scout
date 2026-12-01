@@ -7,7 +7,7 @@ import { registerKidZone } from './kidzone.js';
 import { registerStormPhoto } from './stormphoto.js';
 import { registerDashboard } from './dashboard.js';
 import { registerSafetyPlan } from './safetyplan.js';
-import { registerHistory } from './history.js';
+import { registerHistory, historyToday } from './history.js';
 import { registerChaser } from './chaser.js';
 import { loadConfig, loadOrCreateSecret } from './config.js';
 import { TtlCache, UpstreamError, fetchJson } from './cache.js';
@@ -32,7 +32,7 @@ import { kidReport } from './kid.js';
 import { AppKeys } from './appkeys.js';
 import { healthReport } from './health.js';
 import { allergyReport } from './allergy.js';
-import { moonPhase } from './sky.js';
+import { moonPhase, moonPhases } from './sky.js';
 import { MediaService } from './media.js';
 import { ChaserService } from './chasers.js';
 import { getOfficeProducts } from './providers/news.js';
@@ -78,6 +78,9 @@ import { SchoolService, registerSchool, schoolPushPayload } from './school.js';
 import { cleanOutfit, rockySvg } from '../../shared/rocky-outfit.js';
 import { registerChannel, channelPayload } from './channel.js';
 import { radarLoop, radarFor } from './channel/radar.js';
+import { inCoverage as inRadarCoverage } from './radarcast.js';
+import { latestObservations, multiForecast, outlookAreas } from './channel/feeds.js';
+import { nearestPlaces, placesIn, travelCities, mapView, inLower48 } from '../../shared/channel/maps.js';
 import { outlookSummary, CAT_NAME } from '../../shared/outlook.js';
 import { inBox as inLatLonBox } from '../../shared/lightning.js';
 
@@ -681,6 +684,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       chasers.reset();
     }
     if (changed.has('cameras')) cameras.reset();
+    // New music or segments: stop the TV streams so they start again with them.
+    if (changed.has('channel')) app.channel?.close({ keepReaper: true });
     if (changed.has('school') && started) school.check().catch(() => {});
     if (changed.has('lightning')) lightning.configure(cfg.lightning);
     if (changed.has('stations') && started) {
@@ -968,7 +973,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       })
       .catch((err) => app.log.warn({ err: err.message }, 'could not look up the home place'));
   }
-  const APP_GROUPS = ['home', 'cameras', 'maps', 'pollen', 'air', 'lightning', 'stations', 'homeassistant', 'email', 'school', 'apps'];
+  const APP_GROUPS = ['home', 'cameras', 'maps', 'pollen', 'air', 'lightning', 'stations', 'homeassistant', 'email', 'school', 'channel', 'apps'];
   const valuesBody = { type: 'object', additionalProperties: { type: ['string', 'null'], maxLength: 800 } };
   app.get('/api/admin/settings', { preHandler: requireAdmin }, async () => ({ settings: settings.view(APP_GROUPS) }));
   app.put('/api/admin/settings', {
@@ -1157,25 +1162,57 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       const since = Date.now() - 30 * MIN;
       strikes = lightning.query(box, { since, limit: 3000 }).map((s) => [Math.round((Date.now() - s.t) / 6000) / 10, s.lat, s.lon]);
     }
-    const spc = await settle(cache.wrap('spc:1', 15 * MIN, () => severe.getOutlook(1, fetchImpl)));
-    const risk = spc ? outlookSummary(spc, l).here : null;
+    // The severe storm outlook for today and the next two days, and today's map.
+    const spcDays = await Promise.all([1, 2, 3].map((d) => settle(cache.wrap(`spc:${d}`, 15 * MIN, () => severe.getOutlook(d, fetchImpl)))));
+    const risk = spcDays[0] ? outlookSummary(spcDays[0], l).here : null;
+    const us = inLower48(l);
+    // Nearby airport weather stations, towns on the regional map and the big cities.
+    const obsPlaces = us ? nearestPlaces(l, { count: 8 }) : [];
+    const region = mapView({ location: l }, 'region', 'dark');
+    const regionPlaces = region ? placesIn(region, { gap: 150, max: 10, minRank: 2, home: l }) : [];
+    const travel = us ? travelCities() : [];
+    const [observations, regional, travelFc, climate] = await Promise.all([
+      obsPlaces.length ? settle(cache.wrap(`chobs:${l.lat},${l.lon},${l.units}`, 10 * MIN, () => latestObservations(obsPlaces, { fetchImpl, userAgent: cfg.nwsUserAgent, units: l.units, cache }))) : null,
+      regionPlaces.length ? settle(cache.wrap(`chreg:${l.lat},${l.lon},${l.units}`, 30 * MIN, () => multiForecast(regionPlaces, { fetchImpl, units: l.units }))) : null,
+      travel.length ? settle(cache.wrap(`chtravel:${l.units}`, 60 * MIN, () => multiForecast(travel, { fetchImpl, units: l.units }))) : null,
+      settle(climateToday(l)),
+    ]);
     return channelPayload({
       radar,
       cells: cellList ? cellList.filter((c) => inLatLonBox(c, box) || (c.threat && c.miles <= 150)).slice(0, 12) : null,
       lightning: strikes,
-      outlook: risk ? { level: risk, name: CAT_NAME[risk] || risk } : null,
+      outlook: spcDays[0] ? {
+        level: risk,
+        name: CAT_NAME[risk] || risk,
+        days: spcDays.map((o, i) => (o ? { day: i + 1, level: outlookSummary(o, l).here, top: outlookSummary(o, l).top } : null)),
+        areas: outlookAreas(spcDays[0]),
+      } : null,
       location: { ...l, name },
       forecast: fc,
       alerts: alertList,
       air: aq,
       text,
       kid: kidReport(fc, { alerts: alertList, air: aq }),
-      moon: moonPhase(),
+      moon: { ...moonPhase(), phases: moonPhases() },
+      observations,
+      regional,
+      travel: travelFc,
+      climate,
+      lower48: us,
     });
+  };
+  const climateToday = historyToday({ cache, fetchImpl, forecast, settle });
+  // Just enough to work out a map's area, without fetching the weather.
+  const channelMapData = (q = {}) => {
+    const home = cfg.defaultLocation;
+    const atHome = q.lat == null || q.lon == null;
+    const l = loc({ lat: atHome ? home.lat : q.lat, lon: atHome ? home.lon : q.lon, units: q.units });
+    return { location: l, radar: inRadarCoverage(l) ? { box: radarFor(l).box } : null };
   };
   registerChannel(app, {
     cfg,
     channelData,
+    mapData: channelMapData,
     checkKey: (h) => appKeys.check(h),
     fetchImpl,
     rockyFile: [path.join(cfg.webDist, 'rocky/rocky.png'), new URL('../../web/public/rocky/rocky.png', import.meta.url).pathname].find((f) => fs.existsSync(f)),
