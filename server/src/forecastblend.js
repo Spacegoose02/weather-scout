@@ -380,9 +380,13 @@ export function metnoUrl(l) {
  *  - scorecard(l): the last scorecard for the place if cached, else null (never waits)
  */
 export class ForecastService {
-  constructor({ fetchImpl, userAgent, bestMatch, point, scorecard, blend = true, log = console, now = () => Date.now() }) {
-    Object.assign(this, { fetchImpl, userAgent, bestMatch, point, scorecard, blend, log, now });
+  // blendWaitMs: how long the forecast waits for the blend members (NWS and the
+  // extra Open-Meteo models) before going out without fresh ones. The NWS
+  // forecast often takes 5 to 15 seconds; nobody should wait for it.
+  constructor({ fetchImpl, userAgent, bestMatch, point, scorecard, blend = true, blendWaitMs = 3000, log = console, now = () => Date.now() }) {
+    Object.assign(this, { fetchImpl, userAgent, bestMatch, point, scorecard, blend, blendWaitMs, log, now });
     this.lastGood = new Map();
+    this.lastMembers = new Map();
   }
 
   nwsHeaders() {
@@ -428,7 +432,7 @@ export class ForecastService {
     let out = base;
     if (this.blend) {
       try {
-        const [members, card] = await Promise.all([this.members(l, nws), Promise.resolve(this.scorecard?.(l)).catch(() => null)]);
+        const [members, card] = await Promise.all([this.timelyMembers(l, key, nws), Promise.resolve(this.scorecard?.(l)).catch(() => null)]);
         out = applyBlend(base, members, card, this.now());
       } catch (err) {
         this.log.warn?.({ err: err.message }, 'forecast blend failed, using best match');
@@ -438,6 +442,32 @@ export class ForecastService {
     this.lastGood.set(key, { at: this.now(), fc: out });
     if (this.lastGood.size > 200) this.lastGood.delete(this.lastGood.keys().next().value);
     return out;
+  }
+
+  // The blend members, but never later than blendWaitMs. A slow answer is still
+  // kept when it arrives, and used (if under 6 hours old) the next time round.
+  async timelyMembers(l, key, nws) {
+    const fresh = this.members(l, nws).then((members) => {
+      if (members.length) {
+        this.lastMembers.set(key, { at: this.now(), members });
+        if (this.lastMembers.size > 200) this.lastMembers.delete(this.lastMembers.keys().next().value);
+      }
+      return members;
+    }).catch((err) => {
+      // Never left unhandled: when it fails after the wait, nobody is listening.
+      this.log.warn?.({ err: err.message }, 'forecast blend members failed');
+      return null;
+    });
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), this.blendWaitMs);
+      timer.unref?.();
+    });
+    const members = await Promise.race([fresh, late]).finally(() => clearTimeout(timer));
+    if (members?.length) return members;
+    const prev = this.lastMembers.get(key);
+    if (!members) this.log.info?.({ waitedMs: this.blendWaitMs, saved: !!prev }, 'forecast blend members slow or failed, not waiting for them');
+    return prev && this.now() - prev.at < 6 * HOUR ? prev.members : [];
   }
 
   async backup(l, key, nwsP, cause) {

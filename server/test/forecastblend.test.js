@@ -212,3 +212,50 @@ test('FORECAST_BLEND=false keeps the plain best match', async () => {
   assert.match(fc.source, /Open-Meteo/);
   await app.close();
 });
+
+test('a slow NWS forecast never holds up the main forecast', async () => {
+  let nwsDelay = 0;
+  const pending = [];
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('weather.gov')) {
+      if (nwsDelay) await new Promise((r) => { pending.push(setTimeout(r, nwsDelay)); });
+      return json(u.includes('hourly') ? nwsHourly : nwsPeriods);
+    }
+    return json({}, 404); // no extra Open-Meteo models: NWS is the only member
+  };
+  const us = () => ({ forecastUrl: 'https://api.weather.gov/gridpoints/AKQ/1,1/forecast', forecastHourlyUrl: 'https://api.weather.gov/gridpoints/AKQ/1,1/forecast/hourly' });
+  const svc = new ForecastService({ fetchImpl, userAgent: 'test', bestMatch: async () => baseForecast(), point: us, scorecard: () => null, blendWaitMs: 50, log: {} });
+  const l = { lat: 37.5, lon: -77.4, units: 'imperial' };
+
+  // NWS slow on the very first try: best match alone, quickly.
+  nwsDelay = 400;
+  let t = Date.now();
+  const first = await svc.get(l);
+  assert.ok(Date.now() - t < 300, `waited ${Date.now() - t} ms`);
+  assert.equal(first.blend, undefined);
+
+  // The slow answer is kept when it lands, and blended in next time even if NWS is slow again.
+  await new Promise((r) => { setTimeout(r, 500); });
+  t = Date.now();
+  const second = await svc.get(l);
+  assert.ok(Date.now() - t < 300, `waited ${Date.now() - t} ms`);
+  assert.ok(second.blend?.sources.some((s) => s.id === 'nws'), 'used the NWS answer that arrived late');
+  pending.forEach(clearTimeout);
+});
+
+test('a blend member that fails after the wait is not left unhandled', async () => {
+  const unhandled = [];
+  const onUnhandled = (err) => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  const svc = new ForecastService({
+    fetchImpl: async () => json({}, 404), userAgent: 'test', bestMatch: async () => baseForecast(), point: () => null,
+    scorecard: () => null, blendWaitMs: 10, log: {},
+  });
+  svc.members = () => new Promise((_, reject) => { setTimeout(() => reject(new Error('boom')), 50); });
+  const fc = await svc.get({ lat: 37.5, lon: -77.4, units: 'imperial' });
+  assert.ok(fc.hourly.length);
+  await new Promise((r) => { setTimeout(r, 100); });
+  process.off('unhandledRejection', onUnhandled);
+  assert.deepEqual(unhandled, []);
+});

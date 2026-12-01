@@ -23,10 +23,19 @@ export function onOffline(fn) {
 // but counts as offline when the browser says so.
 // reason: why the service worker fell back to a saved copy (its
 // x-offline-reason header), see offlineReason().
+// Only the weather itself (and the app's config) decides whether the banner
+// goes away. Any other request can raise it, but only when its reason means the
+// whole server is out of reach: one slow card, or one weather service a card
+// uses being down, is that card's problem and not a reason to say the app is offline.
+export const serverWide = (reason) => {
+  const r = String(reason || 'network');
+  return r === 'network' || r === 'signin' || r.startsWith('proxy:');
+};
+
 export function noteOffline(path, savedAt, reason = null) {
   const why = savedAt != null ? reason || 'network' : null;
   if (!path.startsWith('/api/weather') && !path.startsWith('/api/config')) {
-    if (savedAt != null && !state.offline) set({ offline: true, savedAt: savedAt || null, reason: why });
+    if (savedAt != null && !state.offline && serverWide(why)) set({ offline: true, savedAt: savedAt || null, reason: why });
     return;
   }
   if (savedAt != null) set({ offline: true, savedAt: savedAt || state.savedAt, reason: why });
@@ -55,6 +64,12 @@ export function offlineReason(reason) {
   }
   return { kind: 'network', title: 'Weather Scout can’t reach the server right now.', detail: '' };
 }
+
+// While the banner shows, the app tries again on its own: soon at first, then
+// less often. The 10-minute weather refresh is far too long to sit on a banner
+// a single dropped request put up.
+export const RETRY_STEPS_MS = [10_000, 20_000, 40_000, 60_000];
+export const retryDelay = (attempt) => RETRY_STEPS_MS[Math.min(attempt, RETRY_STEPS_MS.length - 1)];
 
 export function clearOfflineCache() {
   try {

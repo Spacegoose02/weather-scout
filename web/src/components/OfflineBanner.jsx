@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onOffline, offlineState, offlineReason, savedLabel, ageWords } from '../offline.js';
+import { onOffline, offlineState, offlineReason, savedLabel, ageWords, retryDelay } from '../offline.js';
 
 // "You're offline, showing the weather from 2:40 PM." Shows when the browser
 // loses its connection or the service worker answers with a saved copy.
@@ -25,6 +25,31 @@ export default function OfflineBanner({ onRetry }) {
       clearInterval(id);
     };
   }, [onRetry]);
+
+  // Try again by itself while the banner is up (10s, 20s, 40s, then every
+  // minute), and right away when the tab or the laptop wakes up.
+  const showing = online && state.offline;
+  useEffect(() => {
+    if (!showing || !onRetry) return undefined;
+    let attempt = 0;
+    let id;
+    const next = () => {
+      id = setTimeout(() => {
+        if (document.visibilityState !== 'hidden') onRetry();
+        attempt += 1;
+        next();
+      }, retryDelay(attempt));
+    };
+    next();
+    const wake = () => {
+      if (document.visibilityState === 'visible') onRetry();
+    };
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [showing, onRetry]);
 
   if (online && !state.offline) return null;
   const when = state.savedAt ? `${savedLabel(state.savedAt)} (${ageWords(state.savedAt)})` : '';
