@@ -408,11 +408,15 @@ export class ChannelStreamer {
  * location, or for query.lat/lon. checkKey(header) validates an app key.
  */
 export function registerChannel(app, { cfg, channelData, mapData = channelData, checkKey, rockyFile, spawnImpl, fetchImpl = fetch }) {
+  // Rocky's pictures, by outfit: his everyday look, and his Christmas one
+  // (rocky-christmas.png, next to rocky.png) for the Christmas theme.
   let rocky = null;
-  try {
-    if (rockyFile) rocky = decodePng(fs.readFileSync(rockyFile));
-  } catch (err) {
-    app.log.warn({ err: err.message }, 'channel: could not read Rocky');
+  for (const [outfit, name] of [['default', 'rocky.png'], ['christmas', 'rocky-christmas.png']]) {
+    try {
+      if (rockyFile) (rocky ||= {})[outfit] = decodePng(fs.readFileSync(path.join(path.dirname(rockyFile), name)));
+    } catch (err) {
+      app.log.warn({ err: err.message }, `channel: could not read Rocky (${name})`);
+    }
   }
   // The map pictures: the street map (web tiles, kept on disk) and the drawn
   // county and state maps. A failure is remembered for 10 minutes.

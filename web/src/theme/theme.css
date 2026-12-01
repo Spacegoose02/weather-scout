@@ -116,6 +116,61 @@ html[data-theme] body { background: var(--sky), var(--bg); background-attachment
   --sky: radial-gradient(rgba(58, 110, 165, 0.08) 2px, transparent 2.5px) 0 0 / 34px 34px;
 }
 
+/* Holidays */
+:root[data-theme='rocky-christmas'] {
+  --bg: #fbf1ea; --card: #fffdf9; --ink: #2b1413; --muted: #7a5148; --line: #f0d6cc;
+  --brand: #c8102e; --brand-ink: #ffffff; --accent: #1e8a4c;
+  --good: #1e8a4c; --shadow: 0 2px 12px rgba(200, 16, 46, 0.12); color-scheme: light;
+  --sky: radial-gradient(rgba(200, 16, 46, 0.07) 2px, transparent 2.5px) 0 0 / 38px 38px,
+    radial-gradient(rgba(30, 138, 76, 0.07) 2px, transparent 2.5px) 19px 19px / 38px 38px,
+    linear-gradient(180deg, rgba(200, 16, 46, 0.14), transparent 240px);
+}
+:root[data-theme='rocky-christmas-eve'] {
+  --bg: #0b1630; --card: #142447; --ink: #f3f6ff; --muted: #aab6d6; --line: #243a68;
+  --brand: #ff4d5e; --brand-ink: #ffffff; --accent: #ffd54a;
+  --good: #4dd97a; --shadow: 0 2px 14px rgba(0, 0, 0, 0.45); color-scheme: dark;
+  --sky: radial-gradient(rgba(255, 246, 210, 0.5) 1px, transparent 1.6px) 0 0 / 53px 61px,
+    radial-gradient(rgba(255, 246, 210, 0.35) 1px, transparent 1.6px) 27px 31px / 71px 47px,
+    linear-gradient(180deg, #1a2a5e, transparent 360px);
+}
+/* A string of Christmas lights along the top of the screen. */
+:root[data-theme^='rocky-christmas'] body::after {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 20px; pointer-events: none; z-index: 30;
+  background:
+    radial-gradient(ellipse 5px 7px at 12px 12px, #ff4d4d 90%, transparent 100%),
+    radial-gradient(ellipse 5px 7px at 36px 13px, #ffd23f 90%, transparent 100%),
+    radial-gradient(ellipse 5px 7px at 60px 12px, #4dd97a 90%, transparent 100%),
+    radial-gradient(ellipse 5px 7px at 84px 13px, #4dabf7 90%, transparent 100%),
+    radial-gradient(ellipse 5px 7px at 108px 12px, #ff7ad9 90%, transparent 100%),
+    linear-gradient(180deg, transparent 3px, #1d3b1f 3px, #1d3b1f 5px, transparent 5px);
+  background-size: 120px 20px;
+  filter: drop-shadow(0 0 3px rgba(255, 230, 150, 0.7));
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The lights change color, and snow drifts down behind the cards. */
+  :root[data-theme^='rocky-christmas'] body::after { animation: ws-twinkle 4s steps(1) infinite; }
+  :root[data-theme^='rocky-christmas'] body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background:
+      radial-gradient(circle at 20px 30px, var(--snow) 2.5px, transparent 3.5px),
+      radial-gradient(circle at 90px 110px, var(--snow) 3.5px, transparent 4.5px),
+      radial-gradient(circle at 150px 60px, var(--snow) 2px, transparent 3px);
+    background-size: 180px 180px, 180px 180px, 180px 180px;
+    animation: ws-snow 14s linear infinite;
+  }
+  :root[data-theme='rocky-christmas'] { --snow: rgba(140, 170, 210, 0.45); }
+  :root[data-theme='rocky-christmas-eve'] { --snow: rgba(255, 255, 255, 0.75); }
+}
+@keyframes ws-twinkle { 0% { filter: drop-shadow(0 0 3px rgba(255, 230, 150, 0.7)); } 50% { filter: hue-rotate(140deg) drop-shadow(0 0 4px rgba(255, 230, 150, 0.9)); } }
+@keyframes ws-snow { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 30px 180px, -20px 180px, 10px 180px; } }
+.theme-holidays {
+  display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--bg); cursor: pointer;
+}
+.theme-holidays input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.theme-holidays strong { display: block; }
+.theme-holidays small { display: block; color: var(--muted); }
+
 /* Thunderstorm: an occasional, gentle flash. Off for reduced motion and for kids
    with photosensitivity settings (prefers-reduced-motion). */
 @media (prefers-reduced-motion: no-preference) {

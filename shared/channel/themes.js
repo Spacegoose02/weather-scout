@@ -15,6 +15,21 @@ const hash = (n) => {
   return x - Math.floor(x);
 };
 
+// A string of Christmas lights across the screen at y, twinkling in turns.
+const BULBS = ['#ff4d4d', '#ffd23f', '#4dd97a', '#4dabf7', '#ff7ad9'];
+function christmasLights(f, t, y) {
+  const gap = 46;
+  for (let x = 0; x < W + gap; x += gap) f.line(x, y + Math.sin(x / 40) * 3, x + gap, y + Math.sin((x + gap) / 40) * 3, 2, '#1d3b1f');
+  for (let i = 0, x = gap / 2; x < W; i++, x += gap) {
+    const cy = y + Math.sin(x / 40) * 3 + 9;
+    const c = BULBS[i % BULBS.length];
+    const on = Math.sin(t / 500 + i * 1.7) > -0.3;
+    f.rect(x - 3, cy - 8, 6, 5, '#3a3a3a');
+    if (on) f.circle(x, cy + 2, 13, `${c}44`);
+    f.sdf(x - 8, cy - 4, x + 8, cy + 12, (px, py) => Math.hypot((px - x) / 0.75, py - cy - 3) - 7, on ? c : `${c}88`);
+  }
+}
+
 export const THEMES = {
   retro: {
     id: 'retro',
@@ -786,6 +801,96 @@ export const THEMES = {
     },
     label(f, x, y, w, h, alert) {
       f.rect(x, y + 4, w, h - 4, alert ? '#ff2b4e' : '#ffde00');
+    },
+  },
+
+  christmas: {
+    id: 'christmas',
+    name: "Rocky's Christmas",
+    blurb: 'Snow falling on a starry Christmas night, twinkly lights, candy-cane stripes and Rocky in his Santa hat.',
+    font: 'sans',
+    shadow: null,
+    // Rocky wears his Christmas outfit on this channel (web/public/rocky/rocky-christmas.png).
+    rocky: 'christmas',
+    text: '#2b1413',
+    dim: '#7a5148',
+    heading: '#c8102e',
+    headerText: '#ffffff',
+    headerDim: '#ffe7a8',
+    title: '#ffffff',
+    accent: '#1e8a4c',
+    hi: '#d62839',
+    lo: '#1c7ed6',
+    good: '#1e8a4c',
+    warn: '#d98a00',
+    bad: '#c8102e',
+    chart: '#c8102e',
+    bars: '#2f9e44',
+    crawlText: '#ffffff',
+    labelText: '#ffffff',
+    rounded: 22,
+    base(f) {
+      // A starry Christmas night over snowy hills with little pine trees.
+      f.gradient(0, 0, W, H, [[0, '#08122e'], [0.55, '#1a2a5e'], [1, '#33427e']]);
+      for (let i = 0; i < 110; i++) {
+        const r = hash(i + 400) < 0.12 ? 2 : 1;
+        f.circle(hash(i + 200) * W, 100 + hash(i + 300) * 440, r, [255, 255, 240, 120 + hash(i + 500) * 120]);
+      }
+      f.circle(1150, 170, 38, '#fff6d8');
+      f.circle(1166, 160, 34, '#1b2b5f');
+      f.sdf(0, 520, W, H, (x, y) => y - (590 + Math.sin(x / 190 + 1) * 20), '#f4f8ff');
+      for (let i = 0; i < 9; i++) {
+        const x = 40 + i * 150 + hash(i + 60) * 60;
+        const g = 588 + Math.sin(x / 190 + 1) * 20;
+        const h = 60 + hash(i + 70) * 40;
+        f.rect(x - 5, g - 10, 10, 14, '#5b3a22');
+        f.polygon([[x, g - h], [x - h * 0.38, g - 6], [x + h * 0.38, g - 6]], '#16603a');
+        f.polygon([[x, g - h], [x - h * 0.2, g - h * 0.5], [x + h * 0.2, g - h * 0.5]], '#ffffffcc');
+      }
+      f.sdf(0, 600, W, H, (x, y) => y - (632 + Math.sin(x / 130) * 10), '#ffffff');
+    },
+    animate(f, t) {
+      // Big soft snowflakes drifting down.
+      for (let i = 0; i < 80; i++) {
+        const speed = 24 + hash(i) * 46;
+        const y = ((hash(i + 50) * H + (t / 1000) * speed) % (H + 20)) - 10;
+        const x = (hash(i + 9) * W + Math.sin(t / 1400 + i) * 24 + W) % W;
+        f.circle(x, y, 1.6 + hash(i + 2) * 2.8, '#ffffffdd');
+      }
+    },
+    header(f, t) {
+      // A red banner with white trim and a string of twinkling lights along the bottom.
+      f.roundRect(16, 10, W - 32, 84, 24, '#9e0c22');
+      f.roundRect(16, 10, W - 32, 76, 24, '#d62839');
+      f.rect(40, 86, W - 80, 3, '#ffffff66');
+      christmasLights(f, t, 93);
+    },
+    panel(f, x, y, w, h) {
+      f.roundRect(x + 3, y + 6, w, h, 22, '#00000040');
+      f.roundRect(x - 4, y - 4, w + 8, h + 8, 24, '#1e8a4c');
+      f.roundRect(x, y, w, h, 20, '#fffdf8');
+      // A candy-cane stripe along the top edge.
+      f.clip(x + 20, y, w - 40, 8);
+      for (let sx = x + 20 - 16; sx < x + w; sx += 32) f.polygon([[sx, y + 8], [sx + 16, y + 8], [sx + 24, y], [sx + 8, y]], '#e63946');
+      f.unclip();
+    },
+    crawl(f, y, h) {
+      f.rect(0, y, W, h, '#0f5132');
+      // Candy-cane stripe on top.
+      for (let x = -12; x < W; x += 24) f.polygon([[x, y + 8], [x + 12, y + 8], [x + 20, y], [x + 8, y]], '#e63946');
+      f.rect(0, y, W, 1, '#ffffff');
+    },
+    label(f, x, y, w, h, alert) {
+      f.rect(x, y + 8, w, h - 8, alert ? '#ff2b2b' : '#c8102e');
+      if (!alert) for (let i = 0; i < 3; i++) f.circle(x + 18, y + 22 + i * 16, 3, '#ffffffaa');
+    },
+    after(f, t, { rocky } = {}) {
+      // Rocky in his Santa hat waves from the banner on every page.
+      if (!rocky) return;
+      const h = 98;
+      const w = (rocky.width / rocky.height) * h;
+      const bob = Math.sin(t / 420) * 2;
+      f.image(rocky, 884, 2 + bob, w, h);
     },
   },
 };

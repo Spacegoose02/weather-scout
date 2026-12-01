@@ -180,6 +180,8 @@ export function crawlText(data) {
 export function renderFrame({ frame, data, theme: themeId = 'retro', t = 0, now = new Date(), rocky = null, mapFor = () => null, segments = null } = {}) {
   const f = frame || new Frame(WIDTH, HEIGHT);
   const th = themeFor(themeId);
+  // rocky is one picture, or a set of them by outfit ({ default, christmas }); a theme can ask for its own.
+  if (rocky && !rocky.data) rocky = rocky[th.rocky] || rocky.default || null;
   const font = th.font;
   const T = (text, x, y, o = {}) => f.text(plain(text), x, y, { font, color: th.text, shadow: th.shadow, ...o });
   // Labels in capitals for the themes that use them.
@@ -215,7 +217,7 @@ export function renderFrame({ frame, data, theme: themeId = 'retro', t = 0, now 
   }
 
   drawCrawl(ctx);
-  th.after?.(f, t);
+  th.after?.(f, t, ctx);
   return f;
 }
 
@@ -658,8 +660,9 @@ const PAGES = {
     const bw = 1200 - bx;
     // A speech bubble with the fact of the day.
     const lines = f.wrap(plain(kid.fact || 'Clouds are made of tiny drops of water floating in the air.'), bw - 60, { size: 30, font: th.font }).slice(0, 4);
-    f.roundRect(bx, TOP + 40, bw, 96 + lines.length * 40, 28, th.id === 'kids' ? '#fff4e0' : '#ffffff');
-    f.polygon([[bx + 4, TOP + 150], [bx - 34, TOP + 190], [bx + 4, TOP + 200]], th.id === 'kids' ? '#fff4e0' : '#ffffff');
+    const bubble = th.id === 'kids' ? '#fff4e0' : th.id === 'christmas' ? '#fdeaea' : '#ffffff';
+    f.roundRect(bx, TOP + 40, bw, 96 + lines.length * 40, 28, bubble);
+    f.polygon([[bx + 4, TOP + 150], [bx - 34, TOP + 190], [bx + 4, TOP + 200]], bubble);
     f.text(plain('Did you know?'), bx + 30, TOP + 88, { font: th.font, size: 30, color: '#e8590c' });
     lines.forEach((l, j) => f.text(l, bx + 30, TOP + 134 + j * 40, { font: th.font, size: 30, color: '#17305e' }));
     // Outside today?

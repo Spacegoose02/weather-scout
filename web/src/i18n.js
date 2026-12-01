@@ -127,6 +127,8 @@ export const ES = {
   'People, AI and voice, app keys, connected apps, news, stations and camera feeds': 'Personas, IA y voz, claves, apps conectadas, noticias, estaciones y cámaras',
   'Open Family & settings': 'Abrir Familia y ajustes',
   '🎨 Colors': '🎨 Colores',
+  '🎄 Christmas look in December': '🎄 Look navideño en diciembre',
+  '“Match my device” and “Let Rocky pick” switch to Rocky’s Christmas colors all December. Storm alert colors still win.': 'Los modos automáticos cambian a los colores navideños de Rocky todo diciembre. Los colores de alerta de tormenta siguen mandando.',
   '👁️ Easier to see': '👁️ Más fácil de ver',
   '🏫 Classroom board': '🏫 Pizarra del salón',
   "A big-screen view for a class projector or smartboard: clock, today's weather, the recess call, what to wear, a question of the day and the class weather log.": 'Una vista de pantalla grande para el proyector o la pizarra digital: reloj, el tiempo de hoy, si hay recreo afuera, qué ponerse, la pregunta del día y el diario del tiempo de la clase.',

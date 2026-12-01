@@ -1,3 +1,5 @@
+import { CHRISTMAS_OUTFIT } from '../../../shared/rocky-outfit.js';
+
 // The color themes people can pick. Each one is a set of CSS variables in
 // theme.css, keyed by id. Pure data and logic here so it can be tested.
 
@@ -31,12 +33,17 @@ export const THEMES = [
   { id: 'rocky-chaser', group: 'rocky', name: 'Rocky the storm chaser', emoji: '🌩️', dark: true, color: '#1c2430', blurb: 'Storm gray with Rocky’s yellow raincoat.', outfit: ['raincoat', 'boots'] },
   { id: 'rocky-beach', group: 'rocky', name: "Rocky's beach day", emoji: '🏖️', dark: false, color: '#16a3b8', blurb: 'Sand, surf and sunshine.', outfit: ['t-shirt', 'swim-trunks', 'sunglasses', 'sun-hat'] },
   { id: 'rocky-snow', group: 'rocky', name: "Rocky's snow day", emoji: '⛄', dark: false, color: '#3a6ea5', blurb: 'Snowball fight colors.', outfit: ['winter-coat', 'mittens', 'beanie', 'snow-boots'] },
+
+  // Holidays: Rocky in his Christmas sweater, Santa hat and candy cane.
+  { id: 'rocky-christmas', group: 'holiday', name: "Rocky's Christmas", emoji: '🎄', dark: false, color: '#c8102e', blurb: 'Candy-cane red, Christmas-tree green, twinkly lights and snow.', outfit: CHRISTMAS_OUTFIT, festive: true },
+  { id: 'rocky-christmas-eve', group: 'holiday', name: 'Christmas Eve', emoji: '🌟', dark: true, color: '#0f1d3a', blurb: 'A snowy, starry night waiting for Santa.', outfit: CHRISTMAS_OUTFIT, festive: true },
 ];
 
 export const GROUPS = [
   ['everyday', 'Everyday'],
   ['weather', 'Storms & weather'],
   ['rocky', "Rocky's themes"],
+  ['holiday', 'Holidays'],
 ];
 
 const BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -60,10 +67,10 @@ export function weatherTheme(weather) {
   const metric = weather?.forecast?.units?.temp === '°C';
   const hot = temp != null && (metric ? temp >= 35 : temp >= 95);
 
-  if (alert(/hurricane|tropical storm|storm surge/)) return { id: 'hurricane', why: 'There’s a tropical storm alert, so I switched to hurricane colors. Stay safe!' };
-  if (alert(/tornado/)) return { id: 'tornado', why: 'There’s a tornado alert. Tornado colors are on. Get to your safe spot!' };
-  if (alert(/blizzard|winter storm|ice storm/)) return { id: 'blizzard', why: 'A winter storm alert is out. Blizzard mode, bundle up!' };
-  if (alert(/excessive heat|extreme heat|heat advisory/)) return { id: 'heatwave', why: 'It’s a heat alert day. Heat wave colors, and drink lots of water!' };
+  if (alert(/hurricane|tropical storm|storm surge/)) return { id: 'hurricane', alert: true, why: 'There’s a tropical storm alert, so I switched to hurricane colors. Stay safe!' };
+  if (alert(/tornado/)) return { id: 'tornado', alert: true, why: 'There’s a tornado alert. Tornado colors are on. Get to your safe spot!' };
+  if (alert(/blizzard|winter storm|ice storm/)) return { id: 'blizzard', alert: true, why: 'A winter storm alert is out. Blizzard mode, bundle up!' };
+  if (alert(/excessive heat|extreme heat|heat advisory/)) return { id: 'heatwave', alert: true, why: 'It’s a heat alert day. Heat wave colors, and drink lots of water!' };
   if (code != null && code >= 95) return { id: 'thunderstorm', why: 'I hear thunder! Thunderstorm colors are on.' };
   if (code != null && SNOW.includes(code)) return { id: 'rocky-snow', why: 'It’s snowing! Time for my snow day look.' };
   if (code != null && RAIN(code)) return { id: 'rainy', why: 'It’s raining, so I picked rainy day colors.' };
@@ -75,10 +82,29 @@ export function weatherTheme(weather) {
   return { id: 'light', why: 'A nice regular day. Clear skies colors.' };
 }
 
+// December is Christmas month: the automatic modes put Rocky's Christmas look
+// on, unless the "Christmas look in December" switch is off. A theme someone
+// picked by hand always stays put.
+export const isChristmasSeason = (now = new Date()) => now.getMonth() === 11;
+
+function christmas(night) {
+  return night
+    ? { id: 'rocky-christmas-eve', why: 'It’s December! I put on my Santa hat. Christmas Eve colors for tonight.', festive: true }
+    : { id: 'rocky-christmas', why: 'It’s December! I put on my Santa hat and my Christmas sweater.', festive: true };
+}
+
 // Turns what the person picked into the theme that should be on screen.
-export function resolveTheme(choice, { weather, systemDark = false } = {}) {
+// holidays: false turns off the December Christmas look for the automatic modes.
+export function resolveTheme(choice, { weather, systemDark = false, now = new Date(), holidays = true } = {}) {
   const pick = choice || DEFAULT_THEME;
-  if (pick === 'auto') return { id: systemDark ? 'dark' : 'light', why: '' };
-  if (pick === 'weather') return weather ? weatherTheme(weather) : { id: systemDark ? 'dark' : 'light', why: '' };
+  const xmas = holidays !== false && isChristmasSeason(now);
+  if (pick === 'auto') return xmas ? christmas(systemDark) : { id: systemDark ? 'dark' : 'light', why: '' };
+  if (pick === 'weather') {
+    if (!weather) return xmas ? christmas(systemDark) : { id: systemDark ? 'dark' : 'light', why: '' };
+    const w = weatherTheme(weather);
+    // A storm alert still wins: those colors tell you something.
+    if (!xmas || w.alert) return w;
+    return christmas(weather?.forecast?.current?.isDay === false);
+  }
   return { id: BY_ID[pick] ? pick : 'light', why: '' };
 }

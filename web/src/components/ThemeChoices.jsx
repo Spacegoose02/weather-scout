@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 
 // Every theme as a swatch (in Settings). Rocky's themes show Rocky in the
 // outfit that goes with them.
-export function ThemeChoices({ value = 'auto', why, onChange, signedIn }) {
+export function ThemeChoices({ value = 'auto', why, onChange, holidays = true, onHolidays, signedIn }) {
   return (
     <div className="theme-choices">
       <h3>Automatic</h3>
@@ -17,8 +17,17 @@ export function ThemeChoices({ value = 'auto', why, onChange, signedIn }) {
           </button>
         ))}
       </div>
-      {value === 'weather' && why && (
+      {(value === 'weather' || value === 'auto') && why && (
         <p className="theme-why" role="status"><RockyFace /> {why}</p>
+      )}
+      {onHolidays && (
+        <label className="theme-holidays">
+          <input type="checkbox" checked={holidays} onChange={(e) => onHolidays(e.target.checked)} />
+          <span>
+            <strong>{t('🎄 Christmas look in December')}</strong>
+            <small>{t('“Match my device” and “Let Rocky pick” switch to Rocky’s Christmas colors all December. Storm alert colors still win.')}</small>
+          </span>
+        </label>
       )}
 
       {GROUPS.map(([group, label]) => (

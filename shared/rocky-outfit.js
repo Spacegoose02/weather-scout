@@ -11,7 +11,12 @@ export const BODY = { x: 220, y: 60, w: 710, h: 910 };
 export const ITEMS = [
   'raincoat', 'winter-coat', 'jacket', 't-shirt', 'pants', 'shorts', 'swim-trunks',
   'mittens', 'boots', 'snow-boots', 'sunglasses', 'beanie', 'sun-hat',
+  // Christmas: the holiday themes and the Christmas channel dress Rocky in these.
+  'christmas-sweater', 'santa-hat', 'candy-cane',
 ];
+
+/** Rocky's Christmas look, for the holiday themes and the Christmas channel. */
+export const CHRISTMAS_OUTFIT = ['christmas-sweater', 'santa-hat', 'candy-cane'];
 export const MOODS = ['happy', 'worried', 'shivering', 'hot'];
 
 const INK = '#1d1d21';
@@ -129,20 +134,72 @@ const RAIN_HAT = '<g class="rainhat">'
   + '<path d="M440 150 Q512 136 584 150" stroke="#e0a800" stroke-width="6" fill="none"/>'
   + '</g>';
 
+// A cozy red holiday sweater: green cuffs and hem, a band of white zigzags and
+// snowflakes across the chest, and a little Christmas tree in the middle.
+const flake = (x, y, r) => `<g transform="translate(${x} ${y})" stroke="#ffffff" stroke-width="5" stroke-linecap="round">`
+  + [0, 60, 120].map((a) => `<path d="M0 ${-r} V${r}" transform="rotate(${a})"/>`).join('')
+  + '</g>';
+const zigzag = (x0, x1, y, h) => {
+  const n = Math.round((x1 - x0) / 20);
+  const step = (x1 - x0) / n;
+  const pts = Array.from({ length: n + 1 }, (_, i) => `${(x0 + i * step).toFixed(1)} ${i % 2 ? y - h : y}`);
+  return `<path d="M${pts.join(' L')}" stroke="#ffffff" stroke-width="7" fill="none" stroke-linejoin="round"/>`;
+};
+const SWEATER = '<g class="sweater">'
+  + `<path d="${LEFT_SLEEVE}" fill="#d62839" ${LINE}/>`
+  + `<path d="${RIGHT_SLEEVE}" fill="#d62839" ${LINE}/>`
+  + `<path d="M420 410 C384 414 362 424 352 440 L388 520 L376 700 L372 760 Q512 788 652 760 L648 700 L636 520 L672 440 C662 424 640 414 604 410 Q512 450 420 410 Z" fill="#d62839" ${LINE}/>`
+  // Green ribbed cuffs and hem.
+  + `<path d="M270 632 L338 642 L334 660 L266 650 Z M754 632 L686 642 L690 660 L758 650 Z" fill="#1e8a4c" ${LINE}/>`
+  + `<path d="M374 736 Q512 764 650 736 L652 764 Q512 792 372 764 Z" fill="#1e8a4c" ${LINE}/>`
+  // Green collar.
+  + `<path d="M420 410 Q512 450 604 410 Q600 432 590 438 Q512 470 434 438 Q424 432 420 410 Z" fill="#1e8a4c" ${LINE}/>`
+  // White zigzag bands with snowflakes between.
+  + zigzag(312, 712, 520, 16) + zigzag(378, 646, 706, 14)
+  + flake(420, 600, 18) + flake(604, 600, 18) + flake(318, 560, 14) + flake(706, 560, 14)
+  // The little tree, with a gold star and baubles.
+  + `<path d="M512 548 L566 640 L534 640 L574 690 L450 690 L490 640 L458 640 Z" fill="#1e8a4c" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`
+  + `<rect x="500" y="690" width="24" height="18" fill="#8a5a2b" stroke="${INK}" stroke-width="4"/>`
+  + `<path d="M512 526 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 z" fill="#ffd23f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`
+  + [[500, 606, '#ffd23f'], [528, 626, '#4dabf7'], [486, 666, '#ff6fa8'], [540, 672, '#ffd23f']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="8" fill="${c}" stroke="${INK}" stroke-width="3"/>`).join('')
+  + '</g>';
+
+// A floppy Santa hat: white fur brim, the red top flopping over to his left with a fluffy pompom.
+const SANTA_HAT = '<g class="santahat">'
+  + `<path d="M382 214 C380 130 430 84 520 80 C610 76 690 110 734 170 C752 196 756 232 748 262 L712 250 C712 214 700 186 676 168 L646 214 Z" fill="#d62839" ${LINE}/>`
+  + '<path d="M470 110 C540 92 620 104 676 150" stroke="#f05a6a" stroke-width="12" fill="none" stroke-linecap="round" opacity=".7"/>'
+  + `<rect x="362" y="194" width="300" height="50" rx="24" fill="#ffffff" ${LINE}/>`
+  + '<path d="M392 214 q10 -8 20 0 q10 -8 20 0 M470 222 q10 -8 20 0 M560 212 q10 -8 20 0 q10 -8 20 0" stroke="#dfe7ef" stroke-width="5" fill="none" stroke-linecap="round"/>'
+  + `<circle cx="734" cy="276" r="36" fill="#ffffff" ${LINE}/>`
+  + '<path d="M716 266 q8 -8 16 0 M738 290 q8 -8 16 0" stroke="#dfe7ef" stroke-width="5" fill="none" stroke-linecap="round"/>'
+  + '</g>';
+
+// A red-and-white candy cane held in his right paw (on the viewer's right).
+const CANDY_CANE = '<g class="candycane">'
+  + `<path d="M752 840 L752 606 C752 548 830 548 830 606 L830 624" stroke="${INK}" stroke-width="44" fill="none" stroke-linecap="round"/>`
+  + '<path d="M752 840 L752 606 C752 548 830 548 830 606 L830 624" stroke="#ffffff" stroke-width="30" fill="none" stroke-linecap="round"/>'
+  + '<path d="M752 840 L752 606 C752 548 830 548 830 606 L830 624" stroke="#e63946" stroke-width="30" fill="none" stroke-dasharray="18 18"/>'
+  // His paw wraps around it.
+  + `<ellipse cx="744" cy="690" rx="32" ry="38" fill="#45454c" ${LINE}/>`
+  + '<path d="M722 678 q22 -6 44 0 M720 694 q24 -6 48 0 M724 710 q20 -6 40 0" stroke="#2a2a2f" stroke-width="5" fill="none" stroke-linecap="round"/>'
+  + '</g>';
+
 /** The outfit pieces for these items, layered bottom to top, as SVG markup. Unknown items are ignored. */
 export function outfitSvg(items = []) {
   const has = (k) => items.includes(k);
   const coatKey = ['raincoat', 'winter-coat', 'jacket'].find(has);
-  const hat = has('beanie') ? BEANIE : has('sun-hat') ? SUN_HAT : has('raincoat') ? RAIN_HAT : '';
+  const hat = has('santa-hat') ? SANTA_HAT : has('beanie') ? BEANIE : has('sun-hat') ? SUN_HAT : has('raincoat') ? RAIN_HAT : '';
   const bootKind = has('snow-boots') ? 'snow' : has('boots') ? 'rain' : null;
   const bottomKey = ['pants', 'shorts', 'swim-trunks'].find(has);
   return [
     bottomKey ? bottoms(bottomKey) : '',
-    has('t-shirt') && !coatKey ? SHIRT : '',
+    has('t-shirt') && !coatKey && !has('christmas-sweater') ? SHIRT : '',
+    has('christmas-sweater') && !coatKey ? SWEATER : '',
     coatKey ? coat(coatKey) : '',
     has('winter-coat') ? SCARF : '',
     has('mittens') ? MITTENS : '',
     bootKind ? boots(bootKind) : '',
+    has('candy-cane') && !has('mittens') ? CANDY_CANE : '',
     has('sunglasses') ? SHADES : '',
     hat,
   ].join('');

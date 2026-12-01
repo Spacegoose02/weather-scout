@@ -99,7 +99,7 @@ export default function Settings({ user, sso, units, onUnits, language = 'en', o
         {theme && (
           <section className="prefs-group" aria-labelledby="set-theme">
             <h3 id="set-theme">{t('🎨 Colors')}</h3>
-            <ThemeChoices value={theme.value} why={theme.why} onChange={theme.onChange} signedIn={!!user} />
+            <ThemeChoices value={theme.value} why={theme.why} onChange={theme.onChange} holidays={theme.holidays} onHolidays={theme.onHolidays} signedIn={!!user} />
           </section>
         )}
 
