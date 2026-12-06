@@ -78,6 +78,8 @@ server/src/
   email.js          warning emails over SMTP, recipients, no-sign-in manage page and unsubscribe
   school.js         school closings read from the district's page or feed, manual status, push
   ai.js             Ask Rocky chat, cloud photos, web search (Claude or Ollama)
+  severectx.js      SPC outlooks and mesoscale discussions for one place, as Ask Rocky context
+  newsctx.js        NWS office products and news feed stories, as Ask Rocky context
   tts.js            Kokoro read-aloud proxy and voice list
   settings.js       Admin-saved settings (win over env vars), applied live; what stays env-only and why
   aisettings.js     Test connection and voice preview for Claude, Ollama and Kokoro

@@ -177,6 +177,9 @@ from free, official data sources.
   play. Works without AI; with the AI helper on, *Rocky's own words* lets Rocky retell it.
 - **Ask Rocky** (optional, runs on Claude or your own Ollama): a chat that answers weather
   questions using your live forecast and alerts, in kid language as Rocky when Kid Mode is on.
+  Rocky also reads the News page: your NWS office's forecast discussion, Hazardous Weather
+  Outlook and statements, and the newest stories from your news feeds (only the kid-safe ones in
+  Kid Mode), so you can ask "what's in the weather news?" or "what are the forecasters saying?".
   Snap a photo of the sky and it names the cloud and what it means. Turn on web search for
   "why" and news questions (kid-safe science sites only in Kid Mode). See [AI helper](#ai-helper).
 - **Connected apps**: a keyed, kid-safe weather summary for Den-Duty boards, Home Assistant or
