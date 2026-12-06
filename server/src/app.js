@@ -9,6 +9,7 @@ import { registerDashboard } from './dashboard.js';
 import { registerSafetyPlan } from './safetyplan.js';
 import { registerHistory, historyToday } from './history.js';
 import { registerChaser } from './chaser.js';
+import { severeFor } from './severectx.js';
 import { loadConfig, loadOrCreateSecret } from './config.js';
 import { TtlCache, UpstreamError, fetchJson } from './cache.js';
 import { openDb, publicUser } from './db.js';
@@ -555,6 +556,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerAi(app, {
     ai, forecast, alerts, air, settle, loc, tropics: activeStorms, impacts: hurricaneImpacts,
     fires: async (l) => hazards.firesNearPlace(l, { miles: FIRE_CONTEXT_MILES, windFrom: (await settle(forecast(l)))?.current?.windDir ?? null }),
+    spc: async (l) => (inLower48(l) ? severeFor(l, { cache, fetchImpl, settle }) : { outsideUs: true }),
   });
   const tts = registerTts(app, { cfg, fetchImpl });
   registerBriefing(app, { ai, forecast, alerts, air, settle, loc });
