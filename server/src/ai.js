@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { OllamaClient, OllamaError, onDomains } from './providers/ollama.js';
 import { milesBetween } from './providers/tropics.js';
 import { NEAR_STORM_MILES } from './hurricane.js';
+import { severeContext } from './severectx.js';
 
 const DEFAULT_MODEL = 'claude-opus-5-5';
 // Models that take the server-side refusal fallback (`fallbacks: "default"`).
@@ -47,7 +48,7 @@ const CLOUD_SCHEMA = {
 
 // ---- prompts ------------------------------------------------------------------------
 const EXPERT = `You are the weather expert inside Weather Scout, a family weather app. You know meteorology, climate, clouds, storms, oceans and sky science well, and you explain clearly and accurately.
-Use the live weather data you are given for the person's place when the question is about their weather; say when the data does not cover something. That data includes the National Hurricane Center's live list of active tropical storms and hurricanes, with each storm's distance from the person's place, so answer hurricane questions from it. Keep answers short (a few short paragraphs at most) and practical. Use plain text with simple lists, no tables.
+Use the live weather data you are given for the person's place when the question is about their weather; say when the data does not cover something. That data includes the National Hurricane Center's live list of active tropical storms and hurricanes, with each storm's distance from the person's place, so answer hurricane questions from it. It also includes the Storm Prediction Center's Day 1-3 severe thunderstorm outlooks for the place (the 1 to 5 risk level, tornado, hail and wind chances, nearby higher-risk areas) and any active SPC mesoscale discussion, so answer "what's the severe risk" questions from it with the exact level name and number. Keep answers short (a few short paragraphs at most) and practical. Use plain text with simple lists, no tables.
 For severe weather, give clear safety steps and point people to the National Weather Service and local officials. Never invent alerts or forecasts.
 Stay on weather, climate, science and outdoor-planning topics. For anything else, politely steer back to weather.`;
 
@@ -56,7 +57,7 @@ How to talk:
 - Write for a 6 to 10 year old: short sentences, simple words, one idea at a time. 2 to 5 sentences unless they ask for more.
 - Be warm, curious and playful. A raccoon joke now and then is great. At most one emoji.
 - Be accurate. If you are not sure, say so and suggest asking a grown-up or looking it up together.
-- Use the live weather data for their place when it helps ("It's 54 degrees right now, so grab a jacket!"). It includes any hurricanes the National Hurricane Center is tracking and how far away they are.
+- Use the live weather data for their place when it helps ("It's 54 degrees right now, so grab a jacket!"). It includes any hurricanes the National Hurricane Center is tracking and how far away they are, and the Storm Prediction Center's storm risk level (1 to 5) for today and the next two days. Explain a risk level gently, like "a level 1 out of 5, the lowest one, so a few storms could get strong".
 Keeping kids safe:
 - If there is a warning, thunder or anything scary, stay calm and kind: tell them to find a grown-up and follow the family's safe spot plan. Never use scary words or describe damage or injuries.
 - Stay on weather, sky, nature and science. For other topics, gently steer back: "That's a fun question! I'm a weather raccoon though..."
@@ -151,9 +152,10 @@ export function firesContext({ place, fires, metric = false }) {
   return lines.join('\n');
 }
 
-export function weatherContext({ place, forecast: fc, alerts = [], air = null, tropics, impacts, fires }) {
+export function weatherContext({ place, forecast: fc, alerts = [], air = null, tropics, impacts, fires, spc }) {
+  const spcLines = spc === undefined ? '' : `\n${severeContext({ place, spc, metric: fc?.units?.temp === '°C', timeZone: fc?.timezone || null })}`;
   const fireLines = fires === undefined ? '' : `\n${firesContext({ place, fires, metric: fc?.units?.temp === '°C' })}`;
-  const storms = (tropics === undefined ? '' : `\n${tropicsContext({ place, tropics, impacts, metric: fc?.units?.temp === '°C' })}`) + fireLines;
+  const storms = (tropics === undefined ? '' : `\n${tropicsContext({ place, tropics, impacts, metric: fc?.units?.temp === '°C' })}`) + fireLines + spcLines;
   if (!fc) return `Live weather data is unavailable right now.${storms}`;
   const u = fc.units || {};
   const c = fc.current || {};
@@ -441,7 +443,7 @@ function parseCloud(text) {
 }
 
 // ---- routes --------------------------------------------------------------------
-export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropics, impacts, fires }) {
+export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropics, impacts, fires, spc }) {
   const off = (reply) => reply.code(404).send({ error: 'The AI helper is turned off on this server. An admin can add an Anthropic API key or an Ollama address to turn it on.' });
   const who = (req) => (req.user ? `u:${req.user.id}` : `ip:${req.ip}`);
   // Hurricane odds geocode NHC's town list the first time; don't hold a chat up for it.
@@ -463,10 +465,11 @@ export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropic
     }
     const l = loc(body);
     const wantFires = storms && !!fires;
-    const [fc, al, aq, tr, fi] = await Promise.all([settle(forecast(l)), settle(alerts(l)), settle(air(l)), wantStorms ? settle(tropics()) : undefined, wantFires ? settle(fires(l)) : undefined]);
+    const wantSpc = storms && !!spc;
+    const [fc, al, aq, tr, fi, sp] = await Promise.all([settle(forecast(l)), settle(alerts(l)), settle(air(l)), wantStorms ? settle(tropics()) : undefined, wantFires ? settle(fires(l)) : undefined, wantSpc ? settle(spc(l)) : undefined]);
     // Wind odds and surge only for storms close enough to matter (the same rule as the Coast card).
     const im = wantStorms && tr?.storms?.length ? await settle(nearStorms(l)) : null;
-    return weatherContext({ place: { name: body.place, lat: l.lat, lon: l.lon }, forecast: fc, alerts: al?.alerts || [], air: aq, ...(wantStorms ? { tropics: tr, impacts: im || [] } : {}), ...(wantFires ? { fires: fi } : {}) });
+    return weatherContext({ place: { name: body.place, lat: l.lat, lon: l.lon }, forecast: fc, alerts: al?.alerts || [], air: aq, ...(wantStorms ? { tropics: tr, impacts: im || [] } : {}), ...(wantFires ? { fires: fi } : {}), ...(wantSpc ? { spc: sp } : {}) });
   };
   const where = {
     lat: { type: 'number', minimum: -90, maximum: 90 },
