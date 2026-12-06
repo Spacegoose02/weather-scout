@@ -553,10 +553,22 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerChaser(app, { cache, fetchImpl, latLonSchema, loc, chasers, nwsUserAgent: cfg.nwsUserAgent });
 
   // ---- AI weather expert, cloud photos, web search ---------------------------
+  // The local NWS office's discussion, outlook and statements for a place (News page and Ask Rocky).
+  const officeFor = async (l, { kid = false } = {}) => {
+    const place = await cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+    if (!place?.office) return null;
+    const products = await cache.wrap(`nws-products:${place.office}`, 15 * MIN, () => getOfficeProducts(place.office, { userAgent: cfg.nwsUserAgent, fetchImpl }));
+    return { id: place.office, place: place.name, link: `https://www.weather.gov/${place.office.toLowerCase()}`, products: kid ? products.filter((p) => p.kidSafe) : products };
+  };
   registerAi(app, {
     ai, forecast, alerts, air, settle, loc, tropics: activeStorms, impacts: hurricaneImpacts,
     fires: async (l) => hazards.firesNearPlace(l, { miles: FIRE_CONTEXT_MILES, windFrom: (await settle(forecast(l)))?.current?.windDir ?? null }),
     spc: async (l) => (inLower48(l) ? severeFor(l, { cache, fetchImpl, settle }) : { outsideUs: true }),
+    // The News page's office card and story feed, for Ask Rocky to talk about.
+    news: async (l, { kid }) => {
+      const [office, stories] = await Promise.all([l ? settle(officeFor(l, { kid })) : undefined, settle(media.items('rss', 40, { kid }))]);
+      return { office, stories: stories ? stories.items : null };
+    },
   });
   const tts = registerTts(app, { cfg, fetchImpl });
   registerBriefing(app, { ai, forecast, alerts, air, settle, loc });
@@ -720,14 +732,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     schema: { querystring: { type: 'object', properties: { lat: { type: 'number', minimum: -90, maximum: 90 }, lon: { type: 'number', minimum: -180, maximum: 180 }, kid: { type: 'boolean' } } } },
   }, async (req) => {
     const kid = !!req.query.kid;
-    const office = async () => {
-      if (req.query.lat == null || req.query.lon == null) return null;
-      const l = loc(req.query);
-      const place = await cache.wrap(`rgeo:${l.lat},${l.lon}`, 24 * 60 * MIN, () => nws.reverseGeocode(l, { userAgent: cfg.nwsUserAgent, fetchImpl }));
-      if (!place?.office) return null;
-      const products = await cache.wrap(`nws-products:${place.office}`, 15 * MIN, () => getOfficeProducts(place.office, { userAgent: cfg.nwsUserAgent, fetchImpl }));
-      return { id: place.office, place: place.name, link: `https://www.weather.gov/${place.office.toLowerCase()}`, products: kid ? products.filter((p) => p.kidSafe) : products };
-    };
+    const office = async () => (req.query.lat == null || req.query.lon == null ? null : officeFor(loc(req.query), { kid }));
     const [news, videos, local] = await Promise.all([media.items('rss', 40, { kid }), media.items('youtube', 24, { kid }), settle(office())]);
     return {
       news: news.items,
