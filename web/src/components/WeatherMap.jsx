@@ -22,6 +22,7 @@ import { PTYPES } from '../../../shared/stormcells.js';
 import { legendFor, productGroups, shortName } from './map/radarGuide.js';
 import { radarLoop } from './map/radarLoop.js';
 import { inView, limitToCoverage } from './map/limitView.js';
+import { safeText } from './map/safeText.js';
 
 window.L = L; // leaflet.markercluster is a classic plugin that extends the global L
 
@@ -321,7 +322,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
           : { color: '#1d2433', weight: 2 }),
         filter: (f) => f.geometry.type !== 'Point' || f.properties.kind === 'track',
         pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 4, color: '#1d2433', weight: 1, fillColor: '#fff', fillOpacity: 1 }),
-        onEachFeature: (f, layer) => f.properties.name && f.geometry.type === 'Point' && layer.bindTooltip(f.properties.name),
+        onEachFeature: (f, layer) => f.properties.name && f.geometry.type === 'Point' && layer.bindTooltip(safeText(f.properties.name)),
       }).addTo(g);
       const bounds = t.features.features.length ? shapes.getBounds() : L.latLngBounds([]);
       for (const s of t.storms) bounds.extend([s.lat, s.lon]);
@@ -423,7 +424,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
     for (const x of sites) {
       L.marker([x.lat, x.lon], { icon: siteIcon(x, x.id === site?.id), title: `${x.name} radar`, zIndexOffset: x.id === site?.id ? 900 : 0 })
         .on('click', () => setSite(x))
-        .bindTooltip(`${x.name}${x.online === false ? ' (not reporting)' : ''}`)
+        .bindTooltip(safeText(`${x.name}${x.online === false ? ' (not reporting)' : ''}`))
         .addTo(g);
     }
     siteLayer.current = g.addTo(m);
@@ -589,7 +590,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
     if (!features.length) return;
     alertLayer.current = L.geoJSON(features, {
       style: (f) => ({ color: ALERT_STYLE[f.properties.severity] || '#e8c547', weight: 2, fillOpacity: 0.15 }),
-      onEachFeature: (f, layer) => layer.bindTooltip(f.properties.event),
+      onEachFeature: (f, layer) => layer.bindTooltip(safeText(f.properties.event)),
     }).addTo(m);
   }, [alerts, show.warnings, show.watches, show.advisories, national]); // eslint-disable-line react-hooks/exhaustive-deps
 

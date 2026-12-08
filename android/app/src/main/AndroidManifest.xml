@@ -12,8 +12,9 @@
     <!-- The home-screen widget fetches the forecast from your server itself. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- No cloud backup: the widget's saved app key should stay on this phone. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/appName"
         android:supportsRtl="true"
