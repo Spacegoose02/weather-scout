@@ -47,7 +47,7 @@ export default function Scorecard({ location, units, kidMode, size = 'm', full =
         ))}
       </ol>
       {full && (
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Model scorecard table, scrolls sideways">
           <table className="score-table">
             <thead>
               <tr><th>Day</th><th>What happened</th>{s.ranking.map((m) => <th key={m.id}>{m.name}</th>)}</tr>

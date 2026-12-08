@@ -72,7 +72,7 @@ export function RainNext({ forecast, location }) {
           <button aria-pressed={mode === 'model'} onClick={() => { setMode('model'); setSel(null); }}>🧮 Model, 2 hr</button>
         </div>
       )}
-      <div className="rain-bars" role="img" aria-label={rows.map((x, i) => `${x.label}: ${rainWord(rates[i], units)}`).join(', ')} onMouseLeave={() => setSel(null)}>
+      <div className="rain-bars" role="group" aria-label={rows.map((x, i) => `${x.label}: ${rainWord(rates[i], units)}`).join(', ')} onMouseLeave={() => setSel(null)}>
         {[heavy, RAIN_BANDS[units][0]].map((b) => <div key={b} className="rain-grid" style={{ bottom: `${(b / top) * 100}%` }}><span>{b === heavy ? 'heavy' : 'light'}</span></div>)}
         {rows.map((x, i) => (
           <button

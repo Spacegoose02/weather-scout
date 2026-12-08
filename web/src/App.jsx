@@ -189,7 +189,7 @@ export default function App() {
         <>
           <nav className={`tabs${kidMode ? ' kid-tabs' : ''}`} aria-label={kidMode ? t('Kid sections') : t('Sections')}>
             {tabsFor(kidMode, aiOn).map((tb) => (
-              <button key={tb.id} className={tab === tb.id ? 'active' : ''} onClick={() => setTab(tb.id)} aria-current={tab === tb.id ? 'page' : undefined}>
+              <button key={tb.id} className={tab === tb.id ? 'active' : ''} onClick={() => setTab(tb.id)} aria-label={t(tb.label)} aria-current={tab === tb.id ? 'page' : undefined}>
                 <span className="tab-emoji" aria-hidden>{tb.emoji === 'rocky' ? <RockyFace /> : tb.emoji}</span>
                 <span className="tab-label">{t(tb.label)}</span>
                 <span className="tab-short" aria-hidden>{t(tb.short)}</span>
