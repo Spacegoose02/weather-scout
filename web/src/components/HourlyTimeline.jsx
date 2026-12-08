@@ -25,7 +25,7 @@ export default function HourlyTimeline({ hourly, units }) {
           <strong>{hourLabel(h.time)}</strong> {icon(h.icon, h.isDay)} {round(h.temp)}{units.temp} · ☔ {round(h.precipChance)}% · 💨 {round(h.windSpeed)} {units.wind}
         </div>
       </div>
-      <div className="hourly-scroll">
+      <div className="hourly-scroll" tabIndex={0} role="region" aria-label="Hourly chart, scrolls sideways">
         <svg width={width} height={H} role="img" aria-label="Hourly temperature and rain chance">
           {hourly.map((hr, i) => {
             const barH = ((hr.precipChance ?? 0) / 100) * 40;

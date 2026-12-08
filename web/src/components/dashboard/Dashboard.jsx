@@ -1,4 +1,4 @@
-import { Component, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useRef, useState } from 'react';
 import CurrentConditions from '../CurrentConditions.jsx';
 import HourlyTimeline from '../HourlyTimeline.jsx';
 import DailyForecast from '../DailyForecast.jsx';
@@ -14,8 +14,16 @@ import ClimateCard from '../climate/ClimateCard.jsx';
 import BackyardCard from '../forecast/BackyardCard.jsx';
 import OddsCard from '../forecast/OddsCard.jsx';
 import { RainNext, AirUv, Wind } from '../NowCards.jsx';
-import { RadarCard, CamerasCard, AlertsCard, RockyCard, DenDutyCard } from './SmallCards.jsx';
+import { CamerasCard, AlertsCard, RockyCard, DenDutyCard } from './SmallCards.jsx';
 import Journal from './Journal.jsx';
+// Leaflet is big: load the radar card on its own so the dashboard paints first.
+const RadarCard = lazy(() => import('./RadarCard.jsx'));
+const RadarLoading = () => (
+  <section className="card dash-radar">
+    <div className="card-title"><h2>📡 Radar</h2><span className="hint">Loading…</span></div>
+    <div className="dash-radar-map" />
+  </section>
+);
 import Stargazing from './Stargazing.jsx';
 import SafetyCard from '../safety/SafetyCard.jsx';
 import OnThisDay from '../history/OnThisDay.jsx';
@@ -57,7 +65,7 @@ function renderCard(id, size, ctx) {
     case 'health': return <HealthSky weather={weather} />;
     case 'allergy': return <Allergy weather={weather} />;
     case 'tides': return location ? <Coast location={location} units={units} onMap={() => ctx.onTab('map')} /> : null;
-    case 'radar': return location ? <RadarCard location={location} size={size} onOpen={() => ctx.onTab('map')} /> : null;
+    case 'radar': return location ? <Suspense fallback={<RadarLoading />}><RadarCard location={location} size={size} onOpen={() => ctx.onTab('map')} /></Suspense> : null;
     case 'cameras': return location ? <CamerasCard location={location} size={size} onOpen={() => ctx.onTab('map')} /> : null;
     case 'alerts': return <AlertsCard weather={weather} kidMode={kidMode} onAlerts={ctx.onAlerts} />;
     case 'why': return <WhyNow weather={weather} audience={kidMode ? 'kid' : 'adult'} onTopic={() => ctx.onTab('learn')} limit={size === 'l' ? 6 : 4} />;

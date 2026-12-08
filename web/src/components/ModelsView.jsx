@@ -136,7 +136,7 @@ export default function ModelsView({ location, units }) {
 
       <section className="card">
         <h2 className="card-title">Side by side</h2>
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Model comparison table, scrolls sideways">
           <table className="model-table">
             <thead>
               <tr><th>Day</th>{data.models.filter((m) => m.daily.length > 2).map((m) => <th key={m.id}><i className="key" style={{ background: color(m.id) }} aria-hidden /> {m.name}</th>)}{ensOk && <th>Ensemble range</th>}</tr>

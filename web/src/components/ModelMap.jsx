@@ -418,7 +418,7 @@ function ModelPane({ state, modelId, field, time, units, location, sync, panes =
         <span className="hint">{data && idx >= 0 ? <>At your place: <b>{formatValue(field === 'pattern' ? 'precip' : field, here, units)}</b></> : model?.note}</span>
       </div>
       <div className="mm-map-wrap">
-        <div className="mm-map" ref={el} role="img" aria-label={`${model?.name} forecast map`} />
+        <div className="mm-map" ref={el} role="region" aria-label={`${model?.name} forecast map`} />
         {note && <p className={`mm-note ${error ? 'err' : ''}`} role={error ? 'alert' : 'status'}>{note}</p>}
       </div>
     </div>

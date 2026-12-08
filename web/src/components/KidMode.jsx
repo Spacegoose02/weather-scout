@@ -21,6 +21,7 @@ import SeasonOdds from './history/SeasonOdds.jsx';
 import SchoolCard from './winter/SchoolCard.jsx';
 import '../kid/kid.css';
 import { openSafety } from '../safety/useSafetyPlan.js';
+import { rockySays } from '../kid/rockySays.js';
 
 const todayKey = () => `weather-scout:checklist:${new Date().toISOString().slice(0, 10)}`;
 
@@ -43,14 +44,7 @@ function useChecklist() {
   return [done, toggle];
 }
 
-export function rockySays({ raccoon, playground, stormSafe }, c) {
-  if (stormSafe?.active) return 'Grown-ups are keeping watch. Let\'s follow our storm steps together.';
-  if (playground.rating === 'red') return `Uh-oh, inside day! ${playground.reasons[0]}`;
-  if (raccoon.items.includes('raincoat')) return 'Splash time! Grab your raincoat and boots.';
-  if (raccoon.items.includes('mittens')) return 'It is chilly! Hat and mittens on, please.';
-  if (raccoon.items.includes('sunglasses')) return 'So sunny! Sunglasses and sunscreen for me.';
-  return `It's ${round(c.temp)} degrees and ${c.kidLabel.toLowerCase()}. Let's go explore!`;
-}
+export { rockySays };
 
 // The kid view's pages. App draws the kid tab row (see nav.js) and owns the
 // kid progress (kidData) so the badge counter in the header stays in step.
