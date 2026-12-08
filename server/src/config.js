@@ -14,6 +14,8 @@ export function loadConfig(env = process.env) {
   const cfg = {
     port: num(env.PORT, 8080),
     host: env.HOST || '0.0.0.0',
+    // Which reverse proxies may set X-Forwarded-For/-Proto/-Host (see parseTrustProxy).
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
     dataDir,
     webDist: path.resolve(env.WEB_DIST || new URL('../../web/dist', import.meta.url).pathname),
     defaultLocation: {
@@ -160,6 +162,23 @@ export function loadConfig(env = process.env) {
 
 // A per-install secret used to sign session cookies. Generated on first start
 // and stored in the data volume so it survives container upgrades.
+/**
+ * TRUST_PROXY for Fastify. Blank: only proxies on this machine or the private
+ * network (Docker, a LAN reverse proxy, tinyauth), so someone reaching the
+ * server straight from the internet can't fake their address with
+ * X-Forwarded-For (that address keys Ask Rocky's daily limit). "true" trusts
+ * every hop (behind Cloudflare Tunnel and the like), "false" none, or a list
+ * of addresses/CIDRs, or a hop count.
+ */
+export function parseTrustProxy(raw) {
+  const v = String(raw ?? '').trim();
+  if (!v) return 'loopback,linklocal,uniquelocal';
+  if (/^(1|true|yes|on|all)$/i.test(v)) return true;
+  if (/^(0|false|no|off|none)$/i.test(v)) return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}
+
 export function loadOrCreateSecret(cfg) {
   if (cfg.env.SESSION_SECRET) return cfg.env.SESSION_SECRET;
   fs.mkdirSync(cfg.dataDir, { recursive: true });

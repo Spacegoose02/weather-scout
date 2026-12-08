@@ -561,7 +561,7 @@ export function registerChannel(app, { cfg, channelData, mapData = channelData, 
 
   app.get('/channel/live/:theme/:file', { preHandler: guard }, async (req, reply) => {
     const { theme, file } = req.params;
-    if (!THEMES[theme]) return reply.code(404).send({ error: `No channel called ${theme}. Try ${THEME_IDS.join(', ')}.` });
+    if (!Object.hasOwn(THEMES, theme)) return reply.code(404).send({ error: `No channel called ${theme}. Try ${THEME_IDS.join(', ')}.` });
     if (file === 'index.m3u8') {
       try {
         await streamer.ensure(theme);
