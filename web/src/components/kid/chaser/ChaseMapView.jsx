@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { baseMap } from '../../basemap.js';
 import { CONUS, REPORT_COLOR, REPORT_NAME, inConus, timeLabel } from '../../../kid/chaser/live.js';
+import { safeText } from '../../map/safeText.js';
 
 const dark = () => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
 const targetIcon = L.divIcon({ className: 'chase-target-pin', html: '<span>🎯</span>', iconSize: [34, 34], iconAnchor: [17, 17] });
@@ -68,7 +69,7 @@ export default function ChaseMap({ outlook, reports, target, home, onPick, heigh
     const order = { hail: 0, wind: 1, tornado: 2 };
     for (const r of [...reports].sort((a, b) => order[a.type] - order[b.type])) {
       L.circleMarker([r.lat, r.lon], { radius: r.type === 'tornado' ? 6 : 4, color: '#fff', weight: 1, fillColor: REPORT_COLOR[r.type], fillOpacity: 0.95 })
-        .bindTooltip(`${REPORT_NAME[r.type]} · ${r.location}, ${r.state} · ${timeLabel(r.time)}`)
+        .bindTooltip(safeText(`${REPORT_NAME[r.type]} · ${r.location}, ${r.state} · ${timeLabel(r.time)}`))
         .addTo(g);
     }
     swap('reports', g);

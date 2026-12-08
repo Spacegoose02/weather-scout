@@ -106,7 +106,7 @@ export function staticCache(file) {
 
 export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = true, pushSend, mqttConnect, WebSocketImpl, mailTransport, channelSpawn } = {}) {
   const cfg = config || loadConfig();
-  const app = Fastify({ logger, trustProxy: true });
+  const app = Fastify({ logger, trustProxy: cfg.trustProxy });
   const cache = new TtlCache();
   // Every upstream call is noted for the 📶 Data feeds page.
   const feedHealth = new FeedHealth();
@@ -142,6 +142,13 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   await auth.bootstrapAdmin();
 
   await app.register(fastifyCookie, { secret: loadOrCreateSecret(cfg) });
+
+  // Safe defaults on every response. No frame blocking: people put Weather
+  // Scout in Home Assistant dashboards and other iframes on purpose.
+  app.addHook('onSend', async (req, reply) => {
+    if (!reply.hasHeader('x-content-type-options')) reply.header('x-content-type-options', 'nosniff');
+    if (!reply.hasHeader('referrer-policy')) reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+  });
 
   // ---- who is this? -------------------------------------------------------
   app.decorateRequest('user', null);
@@ -840,7 +847,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   };
 
   app.post('/api/auth/login', { schema: credsSchema }, async (req, reply) => {
-    const session = await auth.login(req.body.username, req.body.password);
+    const session = await auth.login(req.body.username, req.body.password, { ip: req.ip });
     setSession(reply, session);
     return { user: publicUser(auth.userFromSession(session.token)) };
   });
@@ -1249,7 +1256,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Not found.' });
       const file = path.join(cfg.webDist, req.url.split('?')[0]);
-      if (file.startsWith(cfg.webDist) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+      if (file.startsWith(cfg.webDist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
         return reply.sendFile(path.relative(cfg.webDist, file));
       }
       return reply.sendFile('index.html');

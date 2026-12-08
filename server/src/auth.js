@@ -113,19 +113,36 @@ export class AuthService {
     return this.userById(id);
   }
 
-  async login(username, password) {
+  // Five wrong tries on one username locks it for a minute. Thirty wrong tries
+  // from one address (any usernames) locks that address for 15 minutes, so a
+  // script can't walk through every family member's name.
+  async login(username, password, { ip = '' } = {}) {
     const key = String(username || '').toLowerCase();
+    const ipKey = ip ? `ip:${ip}` : '';
+    const now = Date.now();
     const f = this.failures.get(key);
-    if (f && f.until > Date.now()) throw new AuthError(429, 'Too many tries. Wait a minute and try again.');
+    const fi = ipKey ? this.failures.get(ipKey) : null;
+    if ((f && f.until > now) || (fi && fi.until > now)) throw new AuthError(429, 'Too many tries. Wait a minute and try again.');
     const user = this.userByUsername(String(username || ''));
     const ok = user && (await verifyPassword(String(password || ''), user.password_hash));
     if (!ok) {
       const count = (f?.count || 0) + 1;
-      this.failures.set(key, { count, until: count >= 5 ? Date.now() + 60_000 : 0 });
+      this.noteFailure(key, { count, until: count >= 5 ? now + 60_000 : 0 });
+      if (ipKey) {
+        const n = fi && now - fi.since < 15 * 60_000 ? fi.count + 1 : 1;
+        this.noteFailure(ipKey, { count: n, since: n === 1 ? now : fi.since, until: n >= 30 ? now + 15 * 60_000 : 0 });
+      }
       throw new AuthError(401, 'Wrong username or password.');
     }
     this.failures.delete(key);
     return this.createSession(user.id);
+  }
+
+  // Bounded, so random usernames can't grow the map forever.
+  noteFailure(key, entry) {
+    this.failures.delete(key);
+    if (this.failures.size >= 10_000) this.failures.delete(this.failures.keys().next().value);
+    this.failures.set(key, entry);
   }
 
   createSession(userId) {

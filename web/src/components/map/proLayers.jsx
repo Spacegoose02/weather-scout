@@ -6,6 +6,7 @@ import L from 'leaflet';
 import { api } from '../../api.js';
 import { prefersLessMotion } from '../../a11y.js';
 import { WindParticles, WIND_LEGEND } from './windParticles.js';
+import { safeText } from './safeText.js';
 
 const MRMS_LAYERS = { hail: 'hail24', rotation: 'rotation24' };
 
@@ -111,7 +112,7 @@ export function useSpaghettiLayer(mapRef, show, storms) {
           const line = L.polyline(t.points.map((p) => [p.lat, p.lon]), { ...style, pane: 'spaghettiPane', interactive: t.group !== 'ensemble' });
           if (t.group !== 'ensemble') {
             const last = t.points.at(-1);
-            line.bindTooltip(`${t.name}: ${s.name}, out to ${hourWord(last.tau)}${last.windKt ? `, ${Math.round(last.windKt * 1.15078 / 5) * 5} mph` : ''}`, { sticky: true });
+            line.bindTooltip(safeText(`${t.name}: ${s.name}, out to ${hourWord(last.tau)}${last.windKt ? `, ${Math.round(last.windKt * 1.15078 / 5) * 5} mph` : ''}`), { sticky: true });
           }
           line.addTo(group);
         }

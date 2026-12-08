@@ -268,7 +268,7 @@ decide who can reach this page at all:
 | --- | --- |
 | Port, `/data` path (`DATA_DIR`) | Needed before the app starts and finds its database |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Create the first admin, before anyone can sign in |
-| `AUTH_REQUIRED`, `AUTH_TRUST_PROXY_HEADERS`, `AUTH_PROXY_*_HEADER`, `AUTH_AUTO_CREATE_SSO_USERS`, `SECURE_COOKIES`, `SESSION_SECRET`, `SESSION_DAYS` | Decide who can sign in and depend on your reverse proxy. A wrong value saved in the app could lock everyone out (or let anyone in) with no way back except the container settings |
+| `AUTH_REQUIRED`, `AUTH_TRUST_PROXY_HEADERS`, `AUTH_PROXY_*_HEADER`, `AUTH_AUTO_CREATE_SSO_USERS`, `SECURE_COOKIES`, `SESSION_SECRET`, `SESSION_DAYS`, `TRUST_PROXY` | Decide who can sign in and depend on your reverse proxy. A wrong value saved in the app could lock everyone out (or let anyone in) with no way back except the container settings |
 | `VAPID_*` | Generated on first start and kept in `/data`; changing them breaks every push subscription |
 | `CAMERA_FEEDS_JSON`, `CAMERAS_FILE`, `IP_LOCATION` | Advanced; custom feeds live in `/data/cameras.json` |
 
