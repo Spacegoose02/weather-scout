@@ -16,6 +16,12 @@ a tiny app (`android/`) that opens your Weather Scout address full screen in Chr
 it is really Chrome, "Use my location", severe weather push alerts and sign-in all work the
 same as on the web, and the app never needs an update when the server does.
 
+| Today | Radar | Kids view |
+| --- | --- | --- |
+| ![Weather Scout on a phone](screenshots/phone-today.png) | ![Radar on a phone](screenshots/phone-radar.png) | ![The kids view on a phone](screenshots/kids-today.png) |
+
+The app shows exactly what your server shows in the phone browser, tabs along the bottom included.
+
 Anyone can host Weather Scout, so **the same APK works with every server**. The first time it
 opens, it asks for your server's address (for example `https://wx.example.com`), checks that a
 Weather Scout server answers there and remembers it. To switch later, long-press the app icon

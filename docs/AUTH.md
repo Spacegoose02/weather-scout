@@ -8,6 +8,8 @@ Weather Scout has three ways to sign in. They all work together.
 | **Sign in with…** (OpenID Connect) | *Family & settings → Sign-in providers* | Tinyauth, Authelia, Authentik, Pocket ID, Google… |
 | Forward-auth headers | `AUTH_TRUST_PROXY_HEADERS=true` + your reverse proxy | Tinyauth/Authelia in front of the whole app |
 
+<p align="center"><img src="screenshots/sign-in.png" alt="The sign-in window with a Sign in with Tinyauth button above the username and password" width="460" /></p>
+
 ## Sign in with an OpenID Connect provider (recommended)
 
 1. In your provider, make a client (an "app") for Weather Scout. Set its **redirect URL** to the
@@ -22,6 +24,9 @@ Weather Scout has three ways to sign in. They all work together.
    - **Client ID** and **Client secret** from step 1. The secret is stored on the server and is
      never shown again; leave it empty when editing to keep it.
    - **Extra scopes** only if your provider needs them. `openid profile email` are always asked for.
+
+   ![Family & settings with the People list and a Tinyauth sign-in provider](screenshots/family-settings.png)
+
 3. Decide who gets in:
    - **Create an account for anyone who signs in with it** off (the default): only people you have
      linked can sign in. Under *People*, click **link** and type their username or email at the
