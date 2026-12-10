@@ -12,6 +12,32 @@ A self-hosted, kid-friendly weather station for the whole family. It runs in one
 Docker container (Unraid friendly), keeps every API key on your server, and pulls
 from free, official data sources.
 
+<p align="center">
+  <img src="docs/screenshots/today.png" alt="The Today tab: current conditions, the next 2 hours, a radar card, alerts and the 48-hour timeline" width="860" />
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/phone-today.png" alt="Today on a phone" /></td>
+    <td width="33%"><img src="docs/screenshots/kids-today.png" alt="The kids view: Rocky dressed for the weather" /></td>
+    <td width="33%"><img src="docs/screenshots/kids-storm-chaser.png" alt="Junior Storm Chaser in the kids view" /></td>
+  </tr>
+  <tr>
+    <td align="center">Today on a phone</td>
+    <td align="center">The kids view, with Rocky</td>
+    <td align="center">Junior Storm Chaser</td>
+  </tr>
+</table>
+
+| Radar & Cams | Rocky's 2-week outlook |
+| --- | --- |
+| ![Radar map with the NEXRAD loop](docs/screenshots/radar.png) | ![Rocky's 2-week outlook from the ECMWF and GFS ensembles](docs/screenshots/models-outlook.png) |
+| **Science station and Week in review** | **Ask Rocky** |
+| ![Science station and Week in review dashboard cards](docs/screenshots/cards-science-week-in-review.png) | ![Ask Rocky answering a severe-weather question](docs/screenshots/ask-rocky.png) |
+
+**New here?** The [user guide](docs/USER-GUIDE.md) walks through every tab and setting with pictures.
+The screenshots use made-up demo weather for Kansas City, MO.
+
 **How the app is laid out**
 
 - **Grown-ups** get six tabs: Today, Radar & Cams, Learn & Explore (Lessons, Storm Center and Ocean),
@@ -23,7 +49,7 @@ from free, official data sources.
 - The tab is kept in the address (`#map`, `#learn/ocean`), so refresh, back and bookmarks work.
   On phones the tabs sit in a bar along the bottom.
 
-**What's in this first release (MVP)**
+**Features**
 
 - **Today**: current conditions, feels-like, dew point, pressure trend, UV, air quality,
   a 2-hour "rain starting in…" nowcast, a scrubbable 48-hour timeline and a 10-day forecast.
@@ -228,11 +254,41 @@ from free, official data sources.
 - **Garden & frost** (dashboard card): frost or freeze the next three nights, what the soil is warm enough to plant
   (6 cm soil temperature against common seed rules of thumb), whether to water this week, and where the season stands
   against your usual last spring and first fall freeze (from Season odds), with when to start seeds indoors.
+- **Advanced radar** (full-screen radar › one radar site): super-resolution reflectivity plus base velocity,
+  storm-relative velocity, correlation coefficient, differential reflectivity and specific differential phase,
+  each looping through the last hour, with a *What am I seeing?* guide (couplets, debris signatures, hail cores).
+- **Detailed forecast** (dashboard card): the National Weather Service forecast in words, day and night.
+- **Forecast odds** (dashboard card): the chance of rain, a soaking, snow, a freeze or strong gusts each day, counted
+  from 82 ensemble forecast runs.
+- **Air sensors & smoke** (dashboard card): real readings from EPA AirNow monitors and PurpleAir sensors near you
+  (optional `AIRNOW_API_KEY` and `PURPLEAIR_API_KEY`, or enter the keys in *Family & settings*).
+- **Allergies & breathing** (dashboard card): tree, grass and weed pollen, PM2.5, PM10 and ozone, and an asthma outlook.
+- **Backyard forecast** (dashboard card): the next 48 hours tuned to your own weather station's readings.
+- **Marine & beach** (dashboard card): waves, water temperature, rip currents and the NWS marine forecast and hazards.
+- **Drought & El Niño** (dashboard card): the US Drought Monitor level where you are, El Niño and La Niña status with
+  weekly ocean temperature bars, and what it means for your winter.
+- **Español**: pick Spanish in ⚙️ Settings › Language. Menus, cards, weather words, dates and the classroom board are
+  translated (forecasts written by the National Weather Service stay in English).
+- **Classroom board** (`#classroom`): a big-screen view for a class projector with a big clock, current conditions, a
+  recess light, what to wear, alerts, a question of the day and a shared class weather log.
+- **Data feeds** (⚙️ Settings): which weather services Weather Scout uses are answering right now.
 - Installable as a phone/desktop app (PWA manifest with Rocky app icons), light and dark themes.
 - A Christmas look all December: Rocky in a Santa hat, holiday sweater and candy cane, twinkling lights and snow (Rocky's Christmas by day, Christmas Eve at night). It comes on for "Match my device" and "Let Rocky pick" and can be switched off in Settings → Colors; the Android widget turns red and green too.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for everything else on the board and when it lands,
 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together.
+
+## Documentation
+
+| Guide | What's in it |
+| --- | --- |
+| [User guide](docs/USER-GUIDE.md) | Every tab, the kids view, dashboard cards and settings, with screenshots |
+| [Signing in](docs/AUTH.md) | Passwords, "Sign in with…" (OpenID Connect) and forward-auth headers |
+| [Apps](docs/APPS.md) | The Android app and widget, the Windows 11 widget and the watch view |
+| [TV channel](docs/CHANNEL.md) | The live, TV-style forecast channel and IPTV playlists |
+| [Home Assistant](docs/HOME-ASSISTANT.md) | Weather stations, MQTT, the REST API and webhooks |
+| [Connected apps](docs/CONNECT.md) | The keyed weather summary for Den-Duty boards and scripts |
+| [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md) | How it fits together and what's next |
 
 ## Run it
 
