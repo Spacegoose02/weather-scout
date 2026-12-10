@@ -74,6 +74,11 @@ import { ForecastService } from './forecastblend.js';
 import { registerNational } from './national.js';
 import { SpaceWeatherService, registerSpaceWeather } from './spaceweather.js';
 import { registerSeasonOdds } from './seasonodds.js';
+import { getWeek } from './week.js';
+import { ScienceService, registerScience } from './science.js';
+import { registerRecap, buildRecap } from './recap.js';
+import { gardenReport } from '../../shared/garden.js';
+import { registerReplay } from './replay.js';
 import { EmailAlertService, registerEmailAlerts } from './email.js';
 import { SchoolService, registerSchool, schoolPushPayload } from './school.js';
 import { cleanOutfit, rockySvg } from '../../shared/rocky-outfit.js';
@@ -566,7 +571,21 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   if (push) push.shelterFor = safety.shelterFor;
   const shelterFor = safety.shelterFor;
   registerHistory(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle });
-  registerSeasonOdds(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle });
+  const { seasonFor } = registerSeasonOdds(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle });
+
+  // ---- last week and next week, kid citizen science, garden helper, weekly recap, storm replay ----
+  const weekFor = (l) => cache.wrap(key('week', l), 30 * MIN, () => getWeek(l, fetchImpl));
+  const science = new ScienceService(db, { week: weekFor, forecast: (l) => forecast(loc(l)), log: app.log });
+  registerScience(app, { science, requireUser, forecast, loc });
+  app.get('/api/garden', { schema: latLonSchema }, async (req) => {
+    const l = loc(req.query);
+    const [wk, fc, odds] = await Promise.all([settle(weekFor(l)), forecast(l), l.lat >= 0 ? settle(seasonFor(l)) : null]);
+    return gardenReport({ week: wk, daily: fc.daily, odds, units: l.units, today: (fc.current?.time || '').slice(0, 10) || new Date().toISOString().slice(0, 10) });
+  });
+  const recapFor = (place, opts = {}) => buildRecap({ l: loc(place), week: weekFor, forecast, db, science, ...opts });
+  registerRecap(app, { db, science, week: weekFor, forecast, latLonSchema, loc });
+  if (push) push.recapFor = recapFor;
+  registerReplay(app, { weekFor, latLonSchema, loc });
   registerChaser(app, { cache, fetchImpl, latLonSchema, loc, chasers, nwsUserAgent: cfg.nwsUserAgent });
 
   // ---- AI weather expert, cloud photos, web search ---------------------------
@@ -666,6 +685,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // ---- email alerts (a second way warnings get through) ------------------------
   const email = new EmailAlertService(db, cfg, { log: app.log, transport: mailTransport });
   registerEmailAlerts(app, { email, requireAdmin });
+  email.recapFor = recapFor;
   app.decorate('emailAlerts', email);
   app.addHook('onClose', async () => email.stop());
   const timeZoneFor = async (l) => (await forecast(loc(l))).timezone;
@@ -737,6 +757,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
         push ||= makePush();
         push.shelterFor = shelterFor;
         push.cellsFor = (place) => stormCells.approaching(place);
+        push.recapFor = recapFor;
         if (started) startPush();
       }
     }
@@ -1251,7 +1272,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       // The build writes .br and .gz copies (web/vite.config.js): send the smallest one the browser takes.
       preCompressed: true,
       cacheControl: false, // set per file below
-      setHeaders: (res, file) => res.setHeader('cache-control', staticCache(file)),
+      // @fastify/static 11 hands over Fastify's reply here (older versions gave the raw response).
+      setHeaders: (res, file) => (typeof res.header === 'function' ? res.header('cache-control', staticCache(file)) : res.setHeader('cache-control', staticCache(file))),
     });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Not found.' });

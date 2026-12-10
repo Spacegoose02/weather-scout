@@ -115,8 +115,8 @@ export function oneIn(pct) {
 }
 
 export function registerSeasonOdds(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle }) {
-  app.get('/api/history/season', { schema: latLonSchema }, async (req) => {
-    const l = loc(req.query);
+  // Season odds for a place (also used by the garden helper).
+  const seasonFor = async (l) => {
     const fc = await settle(forecast(l));
     const today = fc?.daily?.[0]?.time || iso(Date.now() + (fc?.utcOffsetSeconds || 0) * 1000);
     const south = l.lat < 0;
@@ -152,5 +152,7 @@ export function registerSeasonOdds(app, { cache, fetchImpl, latLonSchema, loc, f
       const snowSoon = (fc?.daily || []).find((d) => (d.snowTotal || 0) >= (l.units === 'metric' ? 2.5 : 1));
       return { ...odds, forecast: { nextFreeze: nextFreeze ? nextFreeze.time : null, nextSnow: snowSoon ? snowSoon.time : null } };
     });
-  });
+  };
+  app.get('/api/history/season', { schema: latLonSchema }, async (req) => seasonFor(loc(req.query)));
+  return { seasonFor };
 }

@@ -23,6 +23,7 @@ export const KID_TABS = [
 export const LEARN_SECTIONS = [
   { id: 'lessons', label: 'Lessons', kidLabel: 'Lessons', emoji: '📚' },
   { id: 'storms', label: 'Storm Center', kidLabel: 'Storm Center', emoji: '⛈️' },
+  { id: 'replay', label: 'Storm replay', kidLabel: 'Storm replay', emoji: '📼' },
   { id: 'ocean', label: 'Ocean', kidLabel: "Rocky's Ocean Lab", emoji: '🌊' },
 ];
 

@@ -45,6 +45,9 @@ import SpaceWeather from './SpaceWeather.jsx';
 import SeasonOdds from '../history/SeasonOdds.jsx';
 import SchoolCard from '../winter/SchoolCard.jsx';
 import NationalCard from '../national/NationalCard.jsx';
+import GardenCard from '../garden/GardenCard.jsx';
+import RecapCard from '../recap/RecapCard.jsx';
+import ScienceStation from '../science/ScienceStation.jsx';
 import { useDashboard } from '../../dashboard/useDashboard.js';
 import { CARD, CARD_GROUPS, SIZE_NAMES, hidden, addCard, removeCard, moveCard, nudgeCard, resizeCard } from '../../dashboard/layout.js';
 import { usePackedGrid } from '../../dashboard/usePackedGrid.js';
@@ -98,6 +101,9 @@ function renderCard(id, size, ctx) {
     case 'space': return <SpaceWeather kidMode={kidMode} size={size} />;
     case 'season': return location ? <SeasonOdds location={location} units={units} kidMode={kidMode} size={size} /> : null;
     case 'school': return location ? <SchoolCard location={location} kidMode={kidMode} size={size} isAdmin={!!user?.isAdmin} onAdmin={ctx.onAdmin} /> : null;
+    case 'garden': return location ? <GardenCard location={location} units={units} kidMode={kidMode} size={size} /> : null;
+    case 'recap': return location ? <RecapCard location={location} units={units} kidMode={kidMode} size={size} user={user} onAlerts={ctx.onAlerts} /> : null;
+    case 'science': return location ? <ScienceStation location={location} units={units} user={user} kidMode={kidMode} size={size} onSignIn={ctx.onSignIn} /> : null;
     default: return null;
   }
 }

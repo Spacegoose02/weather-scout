@@ -8,6 +8,7 @@ import TopicView from './TopicView.jsx';
 import StormCenter from './StormCenter.jsx';
 import Raccoon from '../Raccoon.jsx';
 import Ocean from '../ocean/Ocean.jsx';
+import StormReplay from '../replay/StormReplay.jsx';
 import { LEARN_SECTIONS } from '../../nav.js';
 import { stopSpeaking } from '../../kid/speak.js';
 import '../../learn/learn.css';
@@ -63,6 +64,15 @@ export default function Learn({ weather, location, units, kidMode, chasers, ai, 
         {bar}
         <Ocean location={location} units={units} kidMode={kidMode} ai={ai} />
       </>
+    );
+  }
+  if (section === 'replay') {
+    return (
+      <div className="learn">
+        {bar}
+        {toggle}
+        <StormReplay location={location} audience={audience} />
+      </div>
     );
   }
   if (section === 'storms') {

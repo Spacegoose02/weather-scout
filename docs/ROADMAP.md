@@ -121,3 +121,12 @@ Eight kid features added after the MVP. They live in the Kid Zone under Today, P
 | Drought & El Niño | ✅ 🌎 card (`/api/climate`): this week's US Drought Monitor category at your place (D0 to D4), the CPC El Niño/La Niña alert status and synopsis, 12 weeks of the Niño 3.4 sea temperature, and what the phase usually means for your winter. Both update weekly and are cached 12 hours |
 | Classroom board | ✅ `#classroom` (Settings → 🏫 Classroom board): a full-screen view for a class projector with a big clock, today's weather, the recess traffic light, what to wear, kid-worded warnings and a question of the day (30, in English and Spanish). The class weather log (`/api/classroom/log`) lets signed-in people record sky, thermometer, rain, wind and a note; only the writer or an admin can remove an entry |
 | Spanish | ✅ Settings → 🌐 Language (a Spanish browser starts in Spanish): tabs, header, Settings, the main cards, every card name and blurb, weather words, dates and the classroom board. Strings are keyed by their English text, so anything not translated yet shows in English. NWS-written text stays in English |
+
+## v0.14: Kid citizen science, storm replay, week in review, garden
+
+| Feature | Status |
+| --- | --- |
+| Kid citizen science | ✅ 🔬 Science station (`/api/science`): rain gauge, new snow, sky cover and "what's falling", compared with the model (Open-Meteo past 24 hours, cloud cover, current weather) and handed off to CoCoRaHS, mPING and NASA GLOBE Observer. Six badges. Direct submission to those programs needs their own accounts, so the app gives a copy-ready line and a link |
+| Storm replay | ✅ 📼 `/api/replay/*`: IEM archived NEXRAD mosaic tiles (`ridge::USCOMP-N0Q/N0R-<time>`), ten narrated famous storms, the wettest stretch near you this week, any day since 1995. Two badges |
+| Weekly family recap | ✅ 📬 `/api/recap`, Sunday 5 to 9 PM push (personal alert `recap`) and email (kind `recap`) |
+| Garden & frost helper | ✅ 🌱 `/api/garden`: frost nights from hourly temperatures, soil temperature planting guide, watering, season phase from Season odds |

@@ -29,6 +29,14 @@ export const RULES = {
   'deep-diver': (p) => [size(p.oceanZones), ZONES.length],
   'buoy-watcher': (p) => [size(p.buoys), 1],
   'ocean-scholar': (p) => [p.perfect?.['ocean-explorer'] ? 1 : 0, 1],
+  'sci-first': (p) => [size(p.sciDays), 1],
+  'sci-rain-5': (p) => [size(p.sciRain), 5],
+  'sci-sky-5': (p) => [size(p.sciSky), 5],
+  'sci-match': (p) => [size(p.sciMatch), 1],
+  'sci-week': (p) => [size(p.sciDays), 7],
+  'sci-30': (p) => [size(p.sciDays), 30],
+  'replay-first': (p) => [size(p.replays), 1],
+  'replay-5': (p) => [size(p.replays), 5],
 };
 export const SUPER_SCOUT_AT = 10;
 

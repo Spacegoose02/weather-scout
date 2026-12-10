@@ -7,6 +7,7 @@
 // mail server or provider (SMTP), set up in Family & settings.
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
+import { recapDue, recapEmail } from './recap.js';
 
 export const KINDS = {
   tornado: { label: 'Tornado warnings', test: (e) => /tornado (warning|emergency)/i.test(e) },
@@ -14,6 +15,8 @@ export const KINDS = {
   flood: { label: 'Flash flood warnings', test: (e) => /flash flood (warning|emergency)/i.test(e) },
   other: { label: 'Other warnings (hurricane, blizzard, ice storm, high wind and more)', test: (e) => /warning|emergency/i.test(e) && !/tornado|severe thunderstorm|extreme wind|flash flood/i.test(e) },
   watch: { label: 'Tornado and severe thunderstorm watches', test: (e) => /(tornado|severe thunderstorm) watch/i.test(e) },
+  // Not a warning: a Sunday-evening summary of the week (see recap.js).
+  recap: { label: 'Weekly family recap (Sunday evening)', test: () => false },
 };
 export const DEFAULT_KINDS = ['tornado', 'severe', 'flood'];
 const MAX_RECIPIENTS = 50;
@@ -272,8 +275,39 @@ export class EmailAlertService {
         }
       }
     }
+    if (this.recapFor) sent += (await this.checkRecaps(rows).catch((err) => {
+      this.log.warn?.({ err: err.message }, 'weekly recap emails failed');
+      return { sent: 0 };
+    })).sent;
     this.db.prepare("DELETE FROM email_sent WHERE sent_at < datetime('now', '-7 days')").run();
     return { places: places.size, sent };
+  }
+
+  // Sunday evening at each recipient's place: the weekly family recap, once.
+  async checkRecaps(rows, now = Date.now()) {
+    // Only when it is Sunday evening somewhere on Earth (no lookups the rest of the week).
+    if (!Array.from({ length: 27 }, (_, i) => (i - 12) * 3600).some((off) => recapDue(off, now))) return { sent: 0 };
+    const want = rows.filter((r) => JSON.parse(r.kinds).includes('recap'));
+    const sentBefore = this.db.prepare('SELECT 1 FROM email_sent WHERE recipient_id = ? AND alert_id = ?');
+    const markSent = this.db.prepare('INSERT OR IGNORE INTO email_sent (recipient_id, alert_id) VALUES (?, ?)');
+    const built = new Map();
+    let sent = 0;
+    for (const r of want) {
+      const k = `${r.lat},${r.lon}`;
+      if (!built.has(k)) built.set(k, await this.recapFor({ lat: r.lat, lon: r.lon }, { now }).catch(() => null));
+      const recap = built.get(k);
+      const date = recap ? recapDue(recap.utcOffsetSeconds, now) : null;
+      if (!date || sentBefore.get(r.id, `recap:${date}`)) continue;
+      markSent.run(r.id, `recap:${date}`);
+      const manage = this.appUrl() ? `${this.appUrl()}/api/email-alerts/manage/${r.token}` : '';
+      try {
+        await this.send(r.email, recapEmail(recap, { name: r.name, place: r.place_name, appUrl: this.appUrl(), manage }));
+        sent++;
+      } catch (err) {
+        this.log.warn?.({ err: err.message, to: r.id }, 'weekly recap email failed');
+      }
+    }
+    return { sent };
   }
 
   start(getAlerts, everyMs, opts) {

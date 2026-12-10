@@ -211,6 +211,23 @@ from free, official data sources.
 - **School closings** (School tomorrow card, kids view and push alert): point it at your district's
   closings page or RSS feed and it reads closed, delayed, early dismissal or virtual-day notices that
   name a day, next to the snow day meter. An admin can also set the status by hand.
+- **Science station** (kids view › Explore, and a dashboard card): kids log their rain gauge, new snow, sky cover
+  (GLOBE classes, with cloud types) and what is falling (mPING types). Each reading is checked against the weather
+  model on the spot ("Your gauge caught 0.42 in; the model figured 0.38 in. That's a match!") and comes with the real
+  science program that takes it (CoCoRaHS, NOAA mPING or NASA GLOBE Observer), a copy-ready line and a link. Readings are
+  saved for a year, the family sees everyone's this week (first names, places rounded to about half a mile), and six
+  science badges go on the shelf. Needs sign-in.
+- **Storm replay** (Learn & Explore › Storm replay, and kids view › Storm Chaser): archived national radar from the
+  Iowa Environmental Mesonet (every 5 minutes since 1995) played back with Rocky's narration: ten famous storms (the
+  2020 Iowa and 2012 derechos, the 2016 blizzard, Buffalo lake-effect snow, Harvey, Ian, and for grown-ups Moore,
+  El Reno, the 2011 Super Outbreak and the December 2021 tornadoes), the wettest stretch at your place this week, or any
+  day you pick. Kids see only the storms told as science, with read-along and two badges.
+- **Week in review** (dashboard card, a Sunday-evening push in 🔔 alerts, and an email kind in *Email alerts*): last
+  week's warmest, coldest, rain, snow and wind, what each family member did (badges, journal pages, science readings,
+  weather reports; signed in only) and a look at next week with the best day.
+- **Garden & frost** (dashboard card): frost or freeze the next three nights, what the soil is warm enough to plant
+  (6 cm soil temperature against common seed rules of thumb), whether to water this week, and where the season stands
+  against your usual last spring and first fall freeze (from Season odds), with when to start seeds indoors.
 - Installable as a phone/desktop app (PWA manifest with Rocky app icons), light and dark themes.
 - A Christmas look all December: Rocky in a Santa hat, holiday sweater and candy cane, twinkling lights and snow (Rocky's Christmas by day, Christmas Eve at night). It comes on for "Match my device" and "Let Rocky pick" and can be switched off in Settings → Colors; the Android widget turns red and green too.
 

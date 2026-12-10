@@ -25,7 +25,7 @@ export default function PushAlerts({ location, saved, onClose, lightningMiles = 
   const [briefingTime, setBriefingTime] = useState('07:00');
   const [boltPush, setBoltPush] = useState(false);
   const ruleUnits = units === 'metric' ? 'metric' : 'imperial';
-  const [rules, setRules] = useState(() => ({ units: ruleUnits, rain: false, freeze: null, gust: null, heat: null, snow: false, aurora: false, cell: false, nice: false, snowday: false, school: false, quiet: true }));
+  const [rules, setRules] = useState(() => ({ units: ruleUnits, rain: false, freeze: null, gust: null, heat: null, snow: false, aurora: false, cell: false, nice: false, snowday: false, school: false, recap: false, quiet: true }));
   const [also, setAlso] = useState([]); // keys ("lat,lon") of extra places
   const [follow, setFollow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,6 +220,7 @@ function PersonalAlerts({ rules, onChange }) {
       {flag('nice')}
       {flag('snowday')}
       {flag('school')}
+      {flag('recap')}
       <label className="check">
         <input type="checkbox" checked={rules.quiet !== false} onChange={(e) => set({ quiet: e.target.checked })} />
         <span><strong>🌙 Quiet hours</strong> <span className="tile-note">Hold these from 9 PM to 7 AM. NWS warnings still come through.</span></span>
