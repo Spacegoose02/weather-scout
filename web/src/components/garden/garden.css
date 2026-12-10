@@ -1,0 +1,20 @@
+/* Tints are see-through so they sit right on every theme, light or dark. */
+.dash-garden h3 { font-size: 0.95rem; margin: 10px 0 4px; }
+.garden-tip { margin: 2px 0 8px; font-weight: 600; }
+.garden-tip.frost { padding: 6px 10px; border-radius: 10px; background: rgba(70, 140, 255, 0.16); }
+.garden-nights { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 6px; padding: 0; }
+.garden-nights li { display: grid; text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 6px 4px; }
+.garden-nights li span { font-size: 0.8rem; color: var(--muted); }
+.garden-nights li b { font-size: 1.2rem; }
+.garden-nights li small { font-size: 0.75rem; }
+.garden-nights li.frost { background: rgba(70, 140, 255, 0.12); }
+.garden-nights li.freeze { background: rgba(70, 140, 255, 0.24); }
+.garden-nights li.hard { background: rgba(70, 140, 255, 0.38); }
+.garden-crops { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.garden-crops li { display: flex; gap: 8px; align-items: center; opacity: 0.72; }
+.garden-crops li.ready { opacity: 1; }
+.garden-crops li span[aria-hidden] { font-size: 1.3rem; }
+.garden-crops li small { display: block; color: var(--muted); font-size: 0.8rem; }
+.garden-crops li.ready small { color: var(--good, #1a8a4c); font-weight: 700; }
+.garden-water, .garden-season { margin: 8px 0 0; }
+.garden-water.water { font-weight: 600; }

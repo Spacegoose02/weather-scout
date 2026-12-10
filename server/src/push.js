@@ -6,6 +6,7 @@ import path from 'node:path';
 import webpush from 'web-push';
 import { WINDOW_MIN, dirWord } from '../../shared/lightning.js';
 import { cleanRules, evaluateRules, anyRule } from '../../shared/thresholds.js';
+import { recapDue, recapPush } from './recap.js';
 
 export const LEVELS = ['warning', 'watch', 'advisory'];
 const MAX_SUBSCRIPTIONS = 200;
@@ -463,6 +464,23 @@ export class PushService {
             requireInteraction: false,
           };
           if (await this.deliver(sub, payload)) sent++;
+        }
+      }
+      // The weekly family recap, Sunday evening at the place.
+      const recapDate = this.recapFor ? recapDue(fc.utcOffsetSeconds, now) : null;
+      if (recapDate) {
+        let recap;
+        for (const { sub, rules } of list) {
+          const id = `rule:recap:${recapDate}`;
+          if (!rules.recap || sentBefore.get(sub.id, id)) continue;
+          try {
+            recap ||= await this.recapFor(place, { now });
+          } catch (err) {
+            this.log.warn?.({ err: err.message, place: k }, 'push: could not build the weekly recap');
+            break;
+          }
+          markSent.run(sub.id, id);
+          if (await this.deliver(sub, recapPush(recap, sub.place_name))) sent++;
         }
       }
     }

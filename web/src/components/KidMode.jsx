@@ -19,6 +19,7 @@ import NiceDay from './dashboard/NiceDay.jsx';
 import SpaceWeather from './dashboard/SpaceWeather.jsx';
 import SeasonOdds from './history/SeasonOdds.jsx';
 import SchoolCard from './winter/SchoolCard.jsx';
+import ScienceStation from './science/ScienceStation.jsx';
 import '../kid/kid.css';
 import { openSafety } from '../safety/useSafetyPlan.js';
 import { rockySays } from '../kid/rockySays.js';
@@ -84,6 +85,7 @@ export default function KidMode({ tab = 'today', weather, user, location, onAler
       )}
       {tab === 'explore' && (
         <div className="kid-grid">
+          {location && <ScienceStation location={location} units={weather.location.units} user={user} kidMode size="l" />}
           <FieldTrips location={location} units={weather.location.units} kid={kidData} today={today} />
           <Experiments weather={weather} kid={kidData} today={today} />
           <Seasons user={user} weather={weather} kid={kidData} today={today} />

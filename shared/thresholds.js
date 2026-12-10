@@ -9,7 +9,7 @@ import { CELL_LEVELS, cellSummary, etaText } from './stormcells.js';
 import { niceDays } from './niceday.js';
 import { snowDayOdds } from './winter.js';
 
-export const RULE_IDS = ['rain', 'freeze', 'gust', 'heat', 'snow', 'aurora', 'cell', 'nice', 'snowday', 'school'];
+export const RULE_IDS = ['rain', 'freeze', 'gust', 'heat', 'snow', 'aurora', 'cell', 'nice', 'snowday', 'school', 'recap'];
 
 // Default numbers, and what each person can pick from.
 export const RULE_CHOICES = {
@@ -35,6 +35,7 @@ export const RULE_INFO = {
   cell: { emoji: '⛈️', name: 'Storm heading your way', note: 'When a strong storm on the radar is on track to reach you within about an hour (US radar only).' },
   nice: { emoji: '☀️', name: 'Nice day tomorrow', note: 'In the late afternoon, when tomorrow scores Beautiful or better (78+) on the nice-day score.' },
   snowday: { emoji: '🛷', name: 'Snow day chance', note: 'In the late afternoon, when the chance of a snow day or delay for the next school morning reaches 50%.' },
+  recap: { emoji: '📬', name: 'Weekly family recap', note: 'Sunday evening: how the week went (warmest, coldest, rain and snow), badges and journal pages, and a look at next week.' },
   school: { emoji: '🏫', name: 'School closings and delays', note: 'When your school district posts a closing or delay, or a grown-up sets one (set up in Family & settings).' },
 };
 
@@ -69,12 +70,13 @@ export function cleanRules(input, units = 'imperial') {
     nice: !!input.nice,
     snowday: !!input.snowday,
     school: !!input.school,
+    recap: !!input.recap,
     quiet: input.quiet !== false,
   };
   return anyRule(r) ? r : null;
 }
 
-export const anyRule = (r) => !!r && (r.rain || r.freeze != null || r.gust != null || r.heat != null || r.snow || r.aurora || r.cell || r.nice || r.snowday || r.school);
+export const anyRule = (r) => !!r && (r.rain || r.freeze != null || r.gust != null || r.heat != null || r.snow || r.aurora || r.cell || r.nice || r.snowday || r.school || r.recap);
 
 // Local wall-clock helpers. Open-Meteo times are local strings like 2026-11-04T17:00.
 const localIso = (epoch, offsetSec) => new Date(epoch + offsetSec * 1000).toISOString().slice(0, 16);
