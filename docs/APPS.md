@@ -158,3 +158,25 @@ it; the package doesn't need rebuilding for layout or data changes.
 **No widget, just a window?** Any Windows PC can also install Weather Scout from Edge or
 Chrome (address bar → *Install*), pin it to the taskbar and get alerts as Windows
 notifications.
+
+## Procyon dashboard tile
+
+[Procyon](https://github.com/spacegoose02/procyon) can show Weather Scout as a live tile. On the
+Procyon dashboard click **Add widget**, choose **Widget JSON**, and paste one of these URLs (use your
+own Weather Scout address):
+
+| Tile | URL |
+|---|---|
+| Right now (temperature, feels like, wind, humidity, rain, air quality, any alerts) | `https://your-weather-scout/api/connect/procyon` |
+| This week (7-day highs, lows and rain chances) | `https://your-weather-scout/api/connect/procyon?view=week` |
+
+Add both if you want both. Leave **Refresh every** blank: the tiles ask for 5 minutes (now) and
+30 minutes (week).
+
+Optional query settings: `lat` and `lon` for a place other than the home location, and
+`units=metric` or `units=imperial`.
+
+**If your server requires sign-in**, Procyon can't send a login, so make an app key in
+**Family & settings → Connected apps** and add it to the URL: `…/api/connect/procyon?key=wsk_…`
+(and `…?view=week&key=wsk_…`). Weather Scout hides the key in its request logs. The small weather
+icons (`/api/connect/icon/*.svg`) are always open, so the dashboard's browser can show them.

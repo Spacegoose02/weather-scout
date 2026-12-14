@@ -143,5 +143,7 @@ public/             Rocky art, app icons, favicon (built by scripts/make-brand-a
 | `GET /api/radar/ptype?south&west&north&east` | Rain, snow, mix or ice on a grid of up to 192 points over the view, one character per cell (view snapped to half degrees, 10 min cache) |
 | `GET /api/trip?fromLat&fromLon&toLat&toLon[&depart&units]` | Driving route (OSRM, 1 h cache) sampled about every 30 minutes of driving (up to 12 points), with each point's weather at its arrival hour and the worst hazard (ice, snow, storms, fog, heavy rain, gusts) |
 | `GET /api/connect/widget[?lat&lon&units]` | Short strings for the Android home-screen widget and `/watch.html` (same as `/api/widget/summary`, plus the rain countdown). Open like the app, or a Bearer app key when `AUTH_REQUIRED` |
+| `GET /api/connect/procyon[?view=now\|week&lat&lon&units&key]` | Procyon dashboard tile ("Widget JSON" v1): a `stat` grid now, or a `forecast` strip for `view=week`. Open like the app; when `AUTH_REQUIRED`, an app key as Bearer or `?key=` |
+| `GET /api/connect/icon/{name}.svg` | Weather icons for those tiles. Always open |
 | `GET /api/outlook?day=1-3` | SPC convective outlook categories (15 min cache) |
 | `GET /api/connect/summary` (Bearer app key) | Kid-safe summary for Den-Duty and other apps, see [CONNECT.md](CONNECT.md) |
