@@ -13,6 +13,7 @@ import { severeFor } from './severectx.js';
 import { loadConfig, loadOrCreateSecret } from './config.js';
 import { TtlCache, UpstreamError, fetchJson } from './cache.js';
 import { openDb, publicUser } from './db.js';
+import { nowTile, weekTile, iconSvg } from './procyon.js';
 import { AuthService, AuthError, SESSION_COOKIE } from './auth.js';
 import { OidcService, registerOidc } from './oidc.js';
 import { CameraService } from './providers/cameras/index.js';
@@ -111,7 +112,12 @@ export function staticCache(file) {
 
 export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = true, pushSend, mqttConnect, WebSocketImpl, mailTransport, channelSpawn } = {}) {
   const cfg = config || loadConfig();
-  const app = Fastify({ logger, trustProxy: cfg.trustProxy });
+  // Request logs hide ?key= (an app key, used by the Procyon tile).
+  const hideKey = (url) => String(url || '').replace(/([?&]key=)[^&]*/g, '$1…');
+  const app = Fastify({
+    logger: logger === true ? { serializers: { req: (r) => ({ method: r.method, url: hideKey(r.url), host: r.host, remoteAddress: r.ip }) } } : logger,
+    trustProxy: cfg.trustProxy,
+  });
   const cache = new TtlCache();
   // Every upstream call is noted for the 📶 Data feeds page.
   const feedHealth = new FeedHealth();
@@ -1164,6 +1170,42 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       return reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'This server needs sign-in. Add an app key from Family & settings, Connected apps.' });
     }
     return widgetSummary(req);
+  });
+
+  // ---- Procyon dashboard tile ------------------------------------------------
+  // "Widget JSON" for the Procyon home dashboard (see docs/APPS.md). Procyon
+  // fetches it from its server with no cookies or headers, so when sign-in is
+  // required the app key can ride in ?key= instead of an Authorization header.
+  app.get('/api/connect/procyon', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: {
+          view: { type: 'string', enum: ['now', 'week'], default: 'now' },
+          lat: { type: 'number', minimum: -90, maximum: 90 },
+          lon: { type: 'number', minimum: -180, maximum: 180 },
+          units: { type: 'string', enum: ['imperial', 'metric'] },
+          key: { type: 'string', maxLength: 100 },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const { key: queryKey, view, ...q } = req.query;
+    const bearer = req.headers.authorization || (queryKey ? `Bearer ${queryKey}` : '');
+    if (cfg.auth.required && !req.user && !appKeys.check(bearer)) {
+      return reply.code(401).send({ error: 'This server needs sign-in. Add ?key= with an app key from Family & settings, Connected apps.' });
+    }
+    const home = cfg.defaultLocation;
+    const [s, fc] = await Promise.all([summary(q), forecast(loc({ lat: q.lat ?? home.lat, lon: q.lon ?? home.lon, units: q.units }))]);
+    reply.header('cache-control', 'private, max-age=60');
+    return view === 'week' ? weekTile(s, fc) : nowTile(s, fc);
+  });
+  // Weather pictures for those tiles. Open like /rocky/*.png: the browser loads them.
+  app.get('/api/connect/icon/:name', async (req, reply) => {
+    const svg = iconSvg(String(req.params.name).replace(/\.svg$/, ''));
+    if (!svg) return reply.code(404).send({ error: 'No such icon.' });
+    return reply.type('image/svg+xml; charset=utf-8').header('cache-control', 'public, max-age=86400')
+      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'").send(svg);
   });
 
   // ---- Android app ---------------------------------------------------------
