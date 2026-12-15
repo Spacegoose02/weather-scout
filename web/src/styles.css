@@ -770,3 +770,5 @@ html.embed-map, html.embed-map body { background: #0f1420; }
 .card-btn { margin-top: 4px; justify-self: start; }
 .ptype-radar-legend .ptype-bar { width: 36px; }
 .ptype-radar-overlay { image-rendering: auto; }
+.storm-warning { margin: 2px 0; padding: 4px 8px; border-left: 4px solid #e0322b; border-radius: 6px; font-size: .82rem; font-weight: 600; background: color-mix(in srgb, #e0322b 10%, transparent); }
+.cell-warn { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; font-size: .72rem; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); }

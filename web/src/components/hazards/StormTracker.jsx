@@ -16,6 +16,8 @@ export function headline(cells, kid = false) {
   }
   const c = coming[0];
   const lvl = CELL_LEVELS[c.level];
+  const warn = c.warnings?.[0]?.event;
+  if (warn && !kid) return c.threat.overhead ? `A storm under a ${warn} is over you now.` : `The storm with the ${warn} is heading your way, arriving ${etaText(c.threat.eta)}.`;
   if (c.threat.overhead) return kid ? 'A storm is right over you. Stay inside until it passes!' : `${lvl.label} over you now.`;
   return kid
     ? `A storm is coming ${etaText(c.threat.eta)}. Time to get your things inside!`
@@ -52,6 +54,7 @@ export default function StormTracker({ location, kidMode, size }) {
               <li key={c.id} className={c.threat ? 'coming' : ''}>
                 <span className="cell-dot" style={{ background: lvl.color }} aria-hidden />
                 <span className="cell-name">
+                  {c.warnings?.length > 0 && <span className="cell-warn" style={{ background: c.warnings[0].color || '#e0322b' }}>{c.warnings[0].event}</span>}
                   <strong>{kidMode ? lvl.kid : lvl.label}</strong>
                   {!kidMode && cellSummary(c) && <span className="hint"> · {cellSummary(c)}</span>}
                 </span>

@@ -23,6 +23,12 @@ export const MRMS_PRODUCTS = {
   rotation24: { dir: 'RotationTrack1440min', name: 'Rotation tracks, 24 hours', kind: 'rotation', hours: 24, scale: 0.001 },
   rotation1: { dir: 'RotationTrack60min', name: 'Rotation tracks, last hour', kind: 'rotation', hours: 1, scale: 0.001 },
   ptype: { dir: 'PrecipFlag', name: 'Rain and snow on radar', kind: 'ptype', hours: 0 },
+  // Right now, not a swath: the hail size each storm is making this scan (mm).
+  hailNow: { dir: 'MESH', name: 'Hail size now', kind: 'hail', hours: 0 },
+  // How high the storm clouds reach: the 18 dBZ echo top, km above sea level.
+  tops: { dir: 'EchoTop_18', name: 'Storm-top height', kind: 'tops', hours: 0 },
+  // Rain (melted snow) in the last hour, radar only (mm).
+  rain1h: { dir: 'RadarOnly_QPE_01H', name: 'Rain in the last hour', kind: 'rain', hours: 1 },
 };
 // Read alongside the precipitation flag to shade it light to heavy. Not a map layer of its own.
 export const REFLECTIVITY_DIR = 'MergedReflectivityQCComposite';
@@ -239,9 +245,24 @@ export const ROTATION_COLORS = [
   [0.003, [120, 120, 120, 120]], [0.005, [180, 180, 60, 170]], [0.008, [255, 200, 0, 200]],
   [0.011, [255, 110, 0, 220]], [0.014, [230, 0, 0, 235]], [0.018, [200, 0, 200, 245]],
 ];
-export const legendFor = (kind) => (kind === 'hail'
-  ? HAIL_COLORS.map(([v, c]) => ({ label: `${Number((v / 25.4).toFixed(2))}″`, word: hailWord(v / 25.4), color: `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})` }))
-  : ROTATION_COLORS.map(([v, c], i) => ({ label: ['faint', 'weak', 'moderate', 'strong', 'very strong', 'violent'][i], value: v, color: `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})` })));
+// Echo tops in km; labelled in thousands of feet, the way pilots and the NWS say them.
+export const TOPS_COLORS = [
+  [3, [150, 150, 170, 110]], [6, [90, 170, 230, 160]], [9, [40, 200, 120, 190]], [10.7, [240, 220, 0, 210]],
+  [12.2, [255, 140, 0, 225]], [13.7, [230, 20, 20, 235]], [15.2, [200, 0, 200, 245]], [16.8, [255, 255, 255, 250]],
+];
+// Hourly rain in mm; labelled in inches.
+export const RAIN_COLORS = [
+  [0.25, [170, 220, 255, 120]], [2.54, [80, 170, 250, 170]], [6.35, [30, 110, 230, 200]], [12.7, [20, 190, 90, 215]],
+  [25.4, [250, 220, 0, 230]], [38.1, [255, 130, 0, 240]], [50.8, [230, 0, 0, 245]], [76.2, [200, 0, 200, 250]],
+];
+const STOPS = { hail: HAIL_COLORS, rotation: ROTATION_COLORS, tops: TOPS_COLORS, rain: RAIN_COLORS };
+const rgbaCss = (c) => `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})`;
+export const legendFor = (kind) => {
+  if (kind === 'hail') return HAIL_COLORS.map(([v, c]) => ({ label: `${Number((v / 25.4).toFixed(2))}″`, word: hailWord(v / 25.4), color: rgbaCss(c) }));
+  if (kind === 'tops') return TOPS_COLORS.map(([v, c]) => ({ label: `${Math.round((v * 3.28084))}k ft`, value: v, color: rgbaCss(c) }));
+  if (kind === 'rain') return RAIN_COLORS.map(([v, c]) => ({ label: `${Number((v / 25.4).toFixed(2))}″`, value: v, color: rgbaCss(c) }));
+  return ROTATION_COLORS.map(([v, c], i) => ({ label: ['faint', 'weak', 'moderate', 'strong', 'very strong', 'violent'][i], value: v, color: rgbaCss(c) }));
+};
 
 function colorOf(stops, v) {
   let c = null;
@@ -312,7 +333,7 @@ function mercatorPng(g, colorAt) {
 }
 
 export function overlayPng(g, kind) {
-  const stops = kind === 'hail' ? HAIL_COLORS : ROTATION_COLORS;
+  const stops = STOPS[kind] || ROTATION_COLORS;
   return mercatorPng(g, (k) => {
     const v = g.values[k];
     return v > 0 ? colorOf(stops, v) : null;
