@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { api } from '../../api.js';
-import { CELL_LEVELS, PTYPES, PTYPE_FROM_CODE, compassWord, ptypeInfo } from '../../../../shared/stormcells.js';
+import { CELL_LEVELS, PTYPES, PTYPE_FROM_CODE, compassWord, ptypeInfo, warningText } from '../../../../shared/stormcells.js';
 import { GRADE_COLORS, powerStars } from '../../../../shared/stormcard.js';
 
 export const CELL_MIN_ZOOM = 5;
@@ -14,9 +14,11 @@ export const PTYPE_MIN_ZOOM = 4;
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', ...(className ? { className } : {}) });
 
+// A storm under a warning gets a ring in the warning's NWS color.
+const HEX = /^#[0-9a-f]{3,8}$/i;
 const cellIcon = (c) => L.divIcon({
-  className: `cell-pin ${c.level}`,
-  html: `<span style="background:${CELL_LEVELS[c.level].color}"></span>`,
+  className: `cell-pin ${c.level}${c.warnings?.length ? ' warned' : ''}`,
+  html: `<span style="background:${CELL_LEVELS[c.level].color}${c.warnings?.length && HEX.test(c.warnings[0].color || '') ? `;box-shadow:0 0 0 3px ${c.warnings[0].color}` : ''}"></span>`,
   iconSize: [16, 16],
   iconAnchor: [8, 8],
 });
@@ -25,6 +27,7 @@ function cellPopup(c, { kid = false, onCard = null } = {}) {
   const div = el('div', '', 'buoy-popup');
   const lvl = CELL_LEVELS[c.level];
   div.append(el('strong', `⛈️ ${lvl.label}`));
+  for (const w of c.warnings || []) div.append(warningEl(w));
   const row = (k, v) => { const r = el('div', '', 'buoy-row'); r.append(el('span', k), el('b', v)); div.append(r); };
   if (c.heading != null) row('Moving', `${compassWord(c.heading)} at ${c.mph} mph`);
   if (c.dbz != null) row('Core', `${c.dbz} dBZ`);
@@ -46,6 +49,13 @@ function cellPopup(c, { kid = false, onCard = null } = {}) {
   return div;
 }
 
+const untilText = (iso) => (iso ? ` until ${new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
+function warningEl(w) {
+  const p = el('p', `${/tornado/i.test(w.event) ? '🌪️' : /flood/i.test(w.event) ? '🌊' : '⚠️'} ${warningText(w)}${untilText(w.ends)}`, 'storm-warning');
+  if (HEX.test(w.color || '')) p.style.borderLeftColor = w.color;
+  return p;
+}
+
 // A storm report card as plain DOM, for the map popup. Text only through
 // textContent, so nothing from a feed can inject markup.
 export function reportCardEl(card, { kid = false } = {}) {
@@ -57,6 +67,7 @@ export function reportCardEl(card, { kid = false } = {}) {
   stars.setAttribute('aria-label', `Storm power ${card.power} of 5. ${card.powerWhy}`);
   head.append(stars);
   div.append(head);
+  for (const w of card.warnings || []) div.append(warningEl(w));
   if (kid) div.append(el('p', card.kid, 'storm-kid'));
   const list = el('ul', '', 'storm-stats');
   for (const s of card.stats) {
@@ -150,7 +161,8 @@ export function useStormLayers(mapRef, show, deps) {
             // would close it (opening a report card pans the map).
             if (!cellGroup.getLayers().some((l) => l.isPopupOpen?.())) drawCells(cellGroup, r.cells || []);
             const strong = (r.cells || []).filter((c) => c.level !== 'storm').length;
-            setInfo((i) => ({ ...i, cells: r.cells?.length ? `${r.cells.length} storm cell${r.cells.length === 1 ? '' : 's'}${strong ? ` (${strong} strong)` : ''}` : '' }));
+            const warned = (r.cells || []).filter((c) => c.warnings?.length).length;
+            setInfo((i) => ({ ...i, cells: r.cells?.length ? `${r.cells.length} storm cell${r.cells.length === 1 ? '' : 's'}${strong ? ` (${strong} strong)` : ''}${warned ? `, ${warned} under a warning` : ''}` : '' }));
           }).catch(() => !cancelled && setInfo((i) => ({ ...i, cells: 'Storm tracks unavailable' })));
         }
         if (!showRef.current.ptype || m.getZoom() < PTYPE_MIN_ZOOM) {

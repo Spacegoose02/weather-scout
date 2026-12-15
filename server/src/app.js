@@ -538,7 +538,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerNational(app, { cache, fetchImpl, hazards, nwsUserAgent: cfg.nwsUserAgent, latLonSchema, loc, settle });
   // Hail swaths, rotation tracks and rain/snow on radar (NOAA MRMS). Storm report cards read them too.
   const mrms = new Mrms({ fetchImpl, cache, log: app.log });
-  const stormCells = new StormCellService(cache, fetchImpl, { log: app.log, lightning, mrms });
+  const nationalAlerts = () => cache.wrap('alerts-national', 2 * MIN, () => severe.getNationalAlerts({ userAgent: cfg.nwsUserAgent, fetchImpl }));
+  const stormCells = new StormCellService(cache, fetchImpl, { log: app.log, lightning, mrms, warnings: nationalAlerts });
   registerStormCells(app, { cells: stormCells, latLonSchema, loc, boxSchema });
   if (push) push.cellsFor = (place) => stormCells.approaching(place);
   registerTrip(app, { trips: new TripService(cache, fetchImpl, { userAgent: cfg.nwsUserAgent }), defaultUnits: cfg.units });

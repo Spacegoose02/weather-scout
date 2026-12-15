@@ -33,6 +33,22 @@ export function alertRank(event = '', severity = '') {
   return 10;
 }
 
+// The impact tags NWS puts on storm-based warnings: hail size, wind, and
+// whether a tornado was seen or only radar-indicated. Only what is present.
+const first = (v) => (Array.isArray(v) ? v[0] : v) ?? null;
+export function warningTags(params = {}) {
+  const t = {};
+  const hail = Number.parseFloat(first(params?.maxHailSize));
+  if (Number.isFinite(hail) && hail > 0) t.hailIn = hail;
+  const wind = Number.parseFloat(first(params?.maxWindGust));
+  if (Number.isFinite(wind) && wind > 0) t.windMph = wind;
+  const tor = first(params?.tornadoDetection);
+  if (tor) t.tornado = String(tor).toLowerCase().slice(0, 40);
+  const threat = first(params?.tornadoDamageThreat) || first(params?.thunderstormDamageThreat) || first(params?.flashFloodDamageThreat);
+  if (threat) t.threat = String(threat).toLowerCase().slice(0, 40);
+  return Object.keys(t).length ? t : undefined;
+}
+
 export function normalizeNational(raw) {
   const out = [];
   for (const f of raw?.features || []) {
@@ -52,6 +68,7 @@ export function normalizeNational(raw) {
         color: alertColor(p.event),
         rank: alertRank(p.event, p.severity),
         kid: kidSummary(p.event),
+        tags: warningTags(p.parameters),
       },
     });
   }

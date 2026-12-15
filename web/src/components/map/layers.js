@@ -19,10 +19,13 @@ export const LAYER_GROUPS = [
     ],
   },
   {
-    title: 'After the storm',
+    title: 'Storm radar (NOAA MRMS)',
     layers: [
       { id: 'hail', icon: '🧊', label: 'Hail swaths', note: 'The biggest hail the radars saw in the last 24 hours (NOAA MRMS)' },
       { id: 'rotation', icon: '🌪️', label: 'Rotation tracks', note: 'Where storms spun in the last 24 hours. Not proof of a tornado (NOAA MRMS)' },
+      { id: 'hailNow', icon: '🥶', label: 'Hail size now', note: 'The hail each storm is making right now, from radar (NOAA MRMS)' },
+      { id: 'tops', icon: '🏔️', label: 'Storm-top height', note: 'How high the storm clouds reach. Taller tops mean stronger storms (NOAA MRMS)' },
+      { id: 'rain1h', icon: '🪣', label: 'Rain in the last hour', note: 'How much rain (or melted snow) the radars measured in the past hour (NOAA MRMS)' },
     ],
   },
   {
@@ -69,6 +72,9 @@ export const DEFAULT_LAYERS = {
   spaghetti: false,
   hail: false,
   rotation: false,
+  hailNow: false,
+  tops: false,
+  rain1h: false,
   warnings: true,
   watches: true,
   advisories: true,

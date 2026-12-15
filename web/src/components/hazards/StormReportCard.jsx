@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
 import { GRADE_COLORS, GRADE_WORDS, powerStars } from '../../../../shared/stormcard.js';
+import { warningText } from '../../../../shared/stormcells.js';
+
+const until = (iso) => (iso ? ` until ${new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
 
 // A storm's report card: core, height, lightning, hail, spin and motion, each
 // with a bar from none to extreme, and power stars from its strongest stat.
@@ -11,6 +14,11 @@ export function ReportCardBody({ card, kidMode }) {
         <strong>📋 {card.label}</strong>
         <span className="storm-stars" title={card.powerWhy} aria-label={`Storm power ${card.power} of 5. ${card.powerWhy}`}>{powerStars(card.power)}</span>
       </div>
+      {(card.warnings || []).map((w) => (
+        <p key={w.id} className="storm-warning" style={/^#[0-9a-f]{3,8}$/i.test(w.color || '') ? { borderLeftColor: w.color } : undefined}>
+          {kidMode ? `⚠️ The weather service put a ${w.event} on this storm.` : `⚠️ ${warningText(w)}${until(w.ends)}`}
+        </p>
+      ))}
       {kidMode && <p className="storm-kid">{card.kid}</p>}
       <ul className="storm-stats">
         {card.stats.map((s) => (

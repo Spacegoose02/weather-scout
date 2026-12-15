@@ -143,6 +143,7 @@ export function cellSummary(c, { kid = false } = {}) {
   const lvl = CELL_LEVELS[c.level] || CELL_LEVELS.storm;
   if (kid) return lvl.kid;
   const bits = [];
+  if (c.warnings?.length) bits.push(`under a ${c.warnings[0].event}`);
   if (c.tvs) bits.push('tornado vortex signature');
   else if (c.meso) bits.push('rotation');
   if (c.hailIn) bits.push(`hail up to ${c.hailIn} in`);
@@ -212,4 +213,72 @@ export function ptypeInfo(counts) {
   const words = present.map((k) => short[k]);
   const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
   return `${list[0].toUpperCase()}${list.slice(1)} in view`;
+}
+
+// ---- warnings on storms ----
+
+// NWS storm-based warnings: drawn around one storm and where it is going, so a
+// storm inside one is "the storm with the warning".
+export const STORM_WARNING_RE = /^(tornado|severe thunderstorm|flash flood|extreme wind|special marine) warning$/i;
+
+// Ray casting on one ring of [lon, lat] points.
+function inRing(lon, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Inside a GeoJSON Polygon or MultiPolygon (outer ring in, holes out).
+export function inGeometry({ lat, lon }, g) {
+  if (!g) return false;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+  return polys.some((rings) => rings?.length && inRing(lon, lat, rings[0]) && !rings.slice(1).some((h) => inRing(lon, lat, h)));
+}
+function bboxOf(g) {
+  const b = { south: 90, north: -90, west: 180, east: -180 };
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+  for (const rings of polys) for (const [lon, lat] of rings?.[0] || []) {
+    b.south = Math.min(b.south, lat); b.north = Math.max(b.north, lat);
+    b.west = Math.min(b.west, lon); b.east = Math.max(b.east, lon);
+  }
+  return b;
+}
+
+/**
+ * Tags each cell with the storm-based warnings it is in (or will be in within
+ * 15 minutes, since warnings are drawn ahead of the storm), strongest first.
+ * `features` are national alerts as normalizeNational() returns them.
+ */
+export function matchWarnings(cells, features = []) {
+  const warnings = [];
+  for (const f of features) {
+    const p = f.properties || {};
+    if (!f.geometry || !STORM_WARNING_RE.test(p.event || '')) continue;
+    warnings.push({ f, box: bboxOf(f.geometry) });
+  }
+  if (!warnings.length) return cells;
+  return cells.map((c) => {
+    const pts = [c, ...(c.track || []).filter((t) => t.min <= 15)];
+    const hits = warnings
+      .filter(({ f, box }) => pts.some((pt) => pt.lat >= box.south && pt.lat <= box.north && pt.lon >= box.west && pt.lon <= box.east && inGeometry(pt, f.geometry)))
+      .map(({ f }) => f.properties)
+      .sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0))
+      .slice(0, 3)
+      .map((p) => ({ id: p.id, event: p.event, ends: p.ends || null, color: p.color || null, ...(p.tags ? { tags: p.tags } : {}) }));
+    return hits.length ? { ...c, warnings: hits } : c;
+  });
+}
+
+// "Tornado Warning (radar indicated, hail 1 in)" for popups and lists.
+export function warningText(w) {
+  const t = w.tags || {};
+  const bits = [];
+  if (t.tornado) bits.push(`tornado ${t.tornado}`);
+  if (t.hailIn) bits.push(`hail ${t.hailIn} in`);
+  if (t.windMph) bits.push(`wind ${t.windMph} mph`);
+  if (t.threat && t.threat !== 'base') bits.push(`${t.threat} damage threat`);
+  return bits.length ? `${w.event} (${bits.join(', ')})` : w.event;
 }

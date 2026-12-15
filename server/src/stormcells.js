@@ -2,7 +2,8 @@
 // (Open-Meteo's current weather on a grid). Both are free and need no key.
 import { fetchJson } from './cache.js';
 import { sharedBudget } from './providers/modelmaps.js';
-import { parseCells, cellsNear, precipType, ptypeGrid, PTYPE_CODE, ptypeCounts } from '../../shared/stormcells.js';
+import { parseCells, cellsNear, precipType, ptypeGrid, PTYPE_CODE, ptypeCounts, matchWarnings } from '../../shared/stormcells.js';
+import { StormTracker } from './stormtrack.js';
 import { inBox, boxAround, distanceMiles } from '../../shared/lightning.js';
 import { stormReportCard, CARD_LIGHTNING_MILES, CARD_LIGHTNING_MIN, CARD_RADAR_MILES } from '../../shared/stormcard.js';
 
@@ -47,13 +48,31 @@ export function encodePtype(raw, grid) {
 export class StormCellService {
   // `lightning` (LightningService) and `mrms` (Mrms) are optional: the report
   // card leaves out what they would add when they are missing.
-  constructor(cache, fetchImpl, { log = console, budget = sharedBudget, lightning = null, mrms = null } = {}) {
-    Object.assign(this, { cache, fetchImpl, log, budget, lightning, mrms });
+  // `warnings` returns the national NWS alerts (normalizeNational), for tagging
+  // each storm with the warning it is in. Optional, like lightning and mrms.
+  constructor(cache, fetchImpl, { log = console, budget = sharedBudget, lightning = null, mrms = null, warnings = null } = {}) {
+    Object.assign(this, { cache, fetchImpl, log, budget, lightning, mrms, warnings });
+    this.tracker = new StormTracker();
   }
 
-  // Every US radar's latest cells, deduplicated (2 min cache: a radar scans every 4 to 6).
+  // Every US radar's latest cells, deduplicated, with steadied motion and the
+  // warnings they are in (2 min cache: a radar scans every 4 to 6 minutes).
   async cells(now = Date.now()) {
-    return this.cache.wrap('cells:all', 2 * MIN, async () => parseCells(await fetchJson(CELLS_URL, { source: 'iem-cells', fetchImpl: this.fetchImpl, timeoutMs: 15000 }), { now }));
+    return this.cache.wrap('cells:all', 2 * MIN, async () => {
+      const raw = parseCells(await fetchJson(CELLS_URL, { source: 'iem-cells', fetchImpl: this.fetchImpl, timeoutMs: 15000 }), { now });
+      const steady = this.tracker.step(raw, now);
+      if (!this.warnings) return steady;
+      try {
+        // A slow NWS feed shouldn't hold up the storm tracks: give it 8 seconds.
+        let timer;
+        const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('NWS alerts took too long')), 8000); timer.unref?.(); });
+        const alerts = await Promise.race([this.warnings(), late]).finally(() => clearTimeout(timer));
+        return matchWarnings(steady, alerts?.features || []);
+      } catch (err) {
+        this.log.warn?.({ err: err.message }, 'NWS warnings unavailable for storm tracks');
+        return steady;
+      }
+    });
   }
 
   async cellsInBox(box) {
@@ -97,7 +116,7 @@ export class StormCellService {
     if (this.mrms) {
       try { radar = await this.mrms.stormNear(cell, { miles: CARD_RADAR_MILES }); } catch (err) { this.log.warn?.({ err: err.message }, 'MRMS storm stats unavailable'); }
     }
-    return stormReportCard(cell, { radar, lightning: this.lightningNear(cell) });
+    return { ...stormReportCard(cell, { radar, lightning: this.lightningNear(cell) }), warnings: cell.warnings || [] };
   }
 
   async ptype(box) {

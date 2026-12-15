@@ -1,4 +1,5 @@
-// Pro overlays for the Radar & Cams map: MRMS hail swaths and rotation tracks.
+// Pro overlays for the Radar & Cams map: MRMS hail swaths and rotation tracks,
+// hail size now, storm-top height and the last hour's rain.
 // Each is one server-made image for the lower 48 (already in map projection),
 // refreshed every 5 minutes while it is on.
 import { useEffect, useRef, useState } from 'react';
@@ -8,7 +9,15 @@ import { prefersLessMotion } from '../../a11y.js';
 import { WindParticles, WIND_LEGEND } from './windParticles.js';
 import { safeText } from './safeText.js';
 
-const MRMS_LAYERS = { hail: 'hail24', rotation: 'rotation24' };
+const MRMS_LAYERS = { hail: 'hail24', rotation: 'rotation24', hailNow: 'hailNow', tops: 'tops', rain1h: 'rain1h' };
+// Footer name, legend title and screen-reader label for each layer.
+const MRMS_WORDS = {
+  hail: ['Hail swaths', '🧊 Hail', 'Hail size colors'],
+  rotation: ['Rotation tracks', '🌪️ Spin', 'Rotation strength colors'],
+  hailNow: ['Hail now', '🥶 Hail now', 'Hail size colors'],
+  tops: ['Storm tops', '🏔️ Tops', 'Storm-top height colors'],
+  rain1h: ['Rain last hour', '🪣 Rain 1 hr', 'Hourly rain colors'],
+};
 
 export function useMrmsLayers(mapRef, show, deps) {
   const [legends, setLegends] = useState({});
@@ -38,10 +47,10 @@ export function useMrmsLayers(mapRef, show, deps) {
           const url = `${d.image}?t=${encodeURIComponent(d.validTime || Date.now())}`;
           const bounds = [[b.south, b.west], [b.north, b.east]];
           if (overlays.current[layer]) overlays.current[layer].setUrl(url);
-          else overlays.current[layer] = L.imageOverlay(url, bounds, { pane: 'mrmsPane', opacity: 0.85, interactive: false, attribution: 'Hail & rotation: NOAA MRMS' }).addTo(m);
+          else overlays.current[layer] = L.imageOverlay(url, bounds, { pane: 'mrmsPane', opacity: 0.85, interactive: false, attribution: 'Storm radar: NOAA MRMS' }).addTo(m);
           setLegends((l) => ({ ...l, [layer]: d.legend }));
-          setInfo((i) => ({ ...i, [layer]: `${layer === 'hail' ? 'Hail swaths' : 'Rotation tracks'} to ${d.validTime ? new Date(d.validTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'now'}` }));
-        }).catch(() => !cancelled && setInfo((i) => ({ ...i, [layer]: `${layer === 'hail' ? 'Hail swaths' : 'Rotation tracks'} unavailable` })));
+          setInfo((i) => ({ ...i, [layer]: `${MRMS_WORDS[layer][0]} ${d.hours ? 'to' : 'at'} ${d.validTime ? new Date(d.validTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'now'}` }));
+        }).catch(() => !cancelled && setInfo((i) => ({ ...i, [layer]: `${MRMS_WORDS[layer][0]} unavailable` })));
       }
     };
     load();
@@ -50,7 +59,7 @@ export function useMrmsLayers(mapRef, show, deps) {
       cancelled = true;
       clearInterval(every);
     };
-  }, [...deps, show.hail, show.rotation]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [...deps, show.hail, show.rotation, show.hailNow, show.tops, show.rain1h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => {
     for (const o of Object.values(overlays.current)) o.remove();
@@ -65,8 +74,8 @@ export function useMrmsLayers(mapRef, show, deps) {
 
 export function MrmsLegend({ legends }) {
   return Object.entries(legends).map(([k, stops]) => (
-    <div key={k} className="ptype-legend mrms-legend" aria-label={k === 'hail' ? 'Hail size colors' : 'Rotation strength colors'}>
-      <strong>{k === 'hail' ? '🧊 Hail' : '🌪️ Spin'}</strong>
+    <div key={k} className="ptype-legend mrms-legend" aria-label={MRMS_WORDS[k]?.[2]}>
+      <strong>{MRMS_WORDS[k]?.[1]}</strong>
       {stops.map((s) => <span key={s.label} title={s.word || ''}><i style={{ background: s.color }} />{s.label}</span>)}
     </div>
   ));

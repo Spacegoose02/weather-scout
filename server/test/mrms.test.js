@@ -240,3 +240,23 @@ test('rotation tracks are read in MRMS units of 0.001 s⁻¹ and turned into s�
   assert.equal(near.rotation.value, 0.012);
   assert.match(near.rotation.text, /A strong rotation track/);
 });
+
+test('hail now, storm tops and hourly rain layers', async () => {
+  const ints = new Array(900).fill(0);
+  ints[15 * 30 + 16] = 120; // 12.0 with D=1: 12 km tops, 12 mm rain, 12 mm hail
+  const g = zlib.gzipSync(grib({ ni: 30, nj: 30, la1: 37.70, lo1: 360 - 77.60, ints }));
+  const seen = [];
+  const fetchImpl = mockFetch({ 'mrms.ncep.noaa.gov': (u) => { seen.push(u); return new Response(g); } });
+  const { app } = await testApp({ fetchImpl });
+  for (const [id, kind, first] of [['hailNow', 'hail', /″/], ['tops', 'tops', /10k ft/], ['rain1h', 'rain', /0\.01″/]]) {
+    const info = (await app.inject({ url: `/api/mrms/${id}/info` })).json();
+    assert.equal(info.kind, kind);
+    assert.match(info.legend[0].label, first);
+    const png = decodePng((await app.inject({ url: `/api/mrms/${id}/overlay.png` })).rawPayload);
+    assert.ok(png.data.some((v, i) => i % 4 === 3 && v > 0), `${id} draws something`);
+  }
+  assert.ok(seen.some((u) => /\/MESH\/MRMS_MESH\.latest/.test(u)));
+  assert.ok(seen.some((u) => /\/EchoTop_18\/MRMS_EchoTop_18\.latest/.test(u)));
+  assert.ok(seen.some((u) => /\/RadarOnly_QPE_01H\/MRMS_RadarOnly_QPE_01H\.latest/.test(u)));
+  await app.close();
+});

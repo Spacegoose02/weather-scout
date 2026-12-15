@@ -80,6 +80,8 @@ A looping NEXRAD radar with alert outlines. Use **▶ / ❚❚** and the slider 
 road cameras, lightning, storm tracks, hail and rotation swaths, rain, snow and ice, wind flow, wildfires,
 hurricane cones and spaghetti models, weather reports and more.
 
+**🏔️ Storm-top height**, **🥶 Hail size now** and **🪣 Rain in the last hour** are live NOAA MRMS layers under 🗂️ Layers. Storm track pins get a colored ring when an NWS warning covers that storm, and its popup names the warning. Storm arrows are smoothed scan to scan, so arrival times hold steady.
+
 **🌨️ Rain, snow & ice** colors the radar by what is falling, straight from the radars (NOAA MRMS): rain in
 greens to reds, snow in blues, rain with hail in pink, light to heavy. Mix and freezing rain, which radar
 can't tell apart, come from the forecast model. Tap a **⛈️ storm track** pin and then **📋 Storm report card**
