@@ -3,7 +3,8 @@
 import { fetchJson } from './cache.js';
 import { sharedBudget } from './providers/modelmaps.js';
 import { parseCells, cellsNear, precipType, ptypeGrid, PTYPE_CODE, ptypeCounts } from '../../shared/stormcells.js';
-import { inBox } from '../../shared/lightning.js';
+import { inBox, boxAround, distanceMiles } from '../../shared/lightning.js';
+import { stormReportCard, CARD_LIGHTNING_MILES, CARD_LIGHTNING_MIN, CARD_RADAR_MILES } from '../../shared/stormcard.js';
 
 const MIN = 60_000;
 export const CELLS_URL = 'https://mesonet.agron.iastate.edu/geojson/nexrad_attr.geojson';
@@ -44,8 +45,10 @@ export function encodePtype(raw, grid) {
 }
 
 export class StormCellService {
-  constructor(cache, fetchImpl, { log = console, budget = sharedBudget } = {}) {
-    Object.assign(this, { cache, fetchImpl, log, budget });
+  // `lightning` (LightningService) and `mrms` (Mrms) are optional: the report
+  // card leaves out what they would add when they are missing.
+  constructor(cache, fetchImpl, { log = console, budget = sharedBudget, lightning = null, mrms = null } = {}) {
+    Object.assign(this, { cache, fetchImpl, log, budget, lightning, mrms });
   }
 
   // Every US radar's latest cells, deduplicated (2 min cache: a radar scans every 4 to 6).
@@ -70,6 +73,31 @@ export class StormCellService {
     } catch {
       return null;
     }
+  }
+
+  // Flashes within 10 miles of a storm in the last 10 minutes and the 10 before.
+  lightningNear(cell) {
+    const l = this.lightning;
+    if (!l?.enabled) return null;
+    l.touch();
+    if (!l.healthy()) return { unavailable: true };
+    const now = l.now();
+    const win = CARD_LIGHTNING_MIN * 60_000;
+    const near = l.query(boxAround(cell, CARD_LIGHTNING_MILES), { since: now - 2 * win, limit: 50_000 })
+      .filter((s) => distanceMiles(cell, s) <= CARD_LIGHTNING_MILES);
+    const last10 = near.filter((s) => s.t > now - win).length;
+    return { last10, prev10: near.length - last10 };
+  }
+
+  // One storm's report card, or a 404 when the storm is gone from the radar.
+  async card(id) {
+    const cell = (await this.cells()).find((c) => c.id === id);
+    if (!cell) throw Object.assign(new Error('That storm is no longer on the radar'), { statusCode: 404 });
+    let radar = {};
+    if (this.mrms) {
+      try { radar = await this.mrms.stormNear(cell, { miles: CARD_RADAR_MILES }); } catch (err) { this.log.warn?.({ err: err.message }, 'MRMS storm stats unavailable'); }
+    }
+    return stormReportCard(cell, { radar, lightning: this.lightningNear(cell) });
   }
 
   async ptype(box) {
@@ -99,5 +127,9 @@ export function registerStormCells(app, { cells, latLonSchema, loc, boxSchema })
     const list = await cells.cellsNearPlace(loc(req.query), miles);
     return { cells: list.slice(0, 20), total: list.length, miles, source };
   });
+  app.get('/api/cells/:id/card', { schema: { params: { type: 'object', properties: { id: { type: 'string', maxLength: 40 } } } } }, async (req) => ({
+    ...(await cells.card(req.params.id)),
+    source: 'NEXRAD storm tracking via Iowa Environmental Mesonet, NOAA MRMS, and the lightning feed',
+  }));
   app.get('/api/radar/ptype', { schema: boxSchema }, async (req) => ({ ...(await cells.ptype(box(req.query))), source: 'Open-Meteo model blend (HRRR in the US)' }));
 }

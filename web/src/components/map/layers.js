@@ -13,7 +13,7 @@ export const LAYER_GROUPS = [
       { id: 'wind', icon: '〰️', label: 'Wind flow', note: 'Animated wind right now: the brighter and faster the streaks, the stronger the wind' },
       { id: 'lightning', icon: '⚡', label: 'Lightning', note: 'Strikes from the last 30 minutes' },
       { id: 'cells', icon: '⛈️', label: 'Storm tracks', note: 'Where each storm on the radar is heading in the next hour' },
-      { id: 'ptype', icon: '🌨️', label: 'Rain, snow & ice', note: 'Tints where it is raining, snowing, mixing or freezing (model estimate)' },
+      { id: 'ptype', icon: '🌨️', label: 'Rain, snow & ice', note: 'Radar colored by what is falling: rain in greens, snow in blues. Mix and freezing rain from the model' },
       { id: 'storms', icon: '🌀', label: 'Hurricanes & tropical storms' },
       { id: 'spaghetti', icon: '🍝', label: 'Hurricane spaghetti models', note: 'Every computer model\'s track for each active storm. The tighter the lines, the surer the track' },
     ],

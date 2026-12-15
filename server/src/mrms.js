@@ -4,6 +4,9 @@
 //    over the last 24 hours or 60 minutes, in millimetres.
 //  - Rotation tracks (low-level azimuthal shear, 0-2 km), the strongest spin
 //    over the last 24 hours or 60 minutes: where a mesocyclone or tornado went.
+//  - Precipitation flag, the radars' own call on what is falling right now
+//    (rain, snow or rain with hail), drawn over the composite reflectivity so
+//    the radar shows snow in blues and rain in greens (the "winter radar").
 // MRMS publishes these as GRIB2 on a 0.01° CONUS grid every 2 minutes. This
 // module reads that GRIB2 (PNG or simple packing), keeps a max-pooled ~3 km
 // grid in memory, and serves a coloured map overlay and "did hail hit here?".
@@ -16,10 +19,15 @@ const MIN = 60_000;
 export const MRMS_PRODUCTS = {
   hail24: { dir: 'MESH_Max_1440min', name: 'Hail swaths, 24 hours', kind: 'hail', hours: 24 },
   hail1: { dir: 'MESH_Max_60min', name: 'Hail swaths, last hour', kind: 'hail', hours: 1 },
-  rotation24: { dir: 'RotationTrack1440min', name: 'Rotation tracks, 24 hours', kind: 'rotation', hours: 24 },
-  rotation1: { dir: 'RotationTrack60min', name: 'Rotation tracks, last hour', kind: 'rotation', hours: 1 },
+  // MRMS stores azimuthal shear in units of 0.001 s⁻¹; `scale` turns it into s⁻¹.
+  rotation24: { dir: 'RotationTrack1440min', name: 'Rotation tracks, 24 hours', kind: 'rotation', hours: 24, scale: 0.001 },
+  rotation1: { dir: 'RotationTrack60min', name: 'Rotation tracks, last hour', kind: 'rotation', hours: 1, scale: 0.001 },
+  ptype: { dir: 'PrecipFlag', name: 'Rain and snow on radar', kind: 'ptype', hours: 0 },
 };
-export const mrmsUrl = (p) => `${MRMS_BASE}/${MRMS_PRODUCTS[p].dir}/MRMS_${MRMS_PRODUCTS[p].dir}.latest.grib2.gz`;
+// Read alongside the precipitation flag to shade it light to heavy. Not a map layer of its own.
+export const REFLECTIVITY_DIR = 'MergedReflectivityQCComposite';
+const dirUrl = (dir) => `${MRMS_BASE}/${dir}/MRMS_${dir}.latest.grib2.gz`;
+export const mrmsUrl = (p) => dirUrl(MRMS_PRODUCTS[p]?.dir || p);
 
 // ---------------------------------------------------------------------------
 // GRIB2
@@ -97,10 +105,11 @@ export function readPngRows(buf, onRow) {
 /**
  * Reads the first field of a GRIB2 message on a regular lat/lon grid and
  * max-pools it by `pool` cells in each direction. Values at or below 0 (MRMS
- * uses -1 and -3 for "no coverage" and "missing") count as nothing.
+ * uses -1 and -3 for "no coverage" and "missing") count as nothing. `map`
+ * turns each value into the number to pool first (category codes become ranks).
  * Returns { cols, rows, north, west, dLat, dLon, values: Float32Array, validTime }.
  */
-export function decodeGrib2(buf, { pool = 3 } = {}) {
+export function decodeGrib2(buf, { pool = 3, map = null } = {}) {
   if (buf.toString('ascii', 0, 4) !== 'GRIB' || buf[7] !== 2) throw new Error('Not a GRIB2 message');
   let o = 16;
   let grid = null;
@@ -142,7 +151,7 @@ export function decodeGrib2(buf, { pool = 3 } = {}) {
     const r = Math.floor((northFirst ? y : nj - 1 - y) / pool);
     const base = r * cols;
     for (let x = 0; x < ni; x++) {
-      const v = getVal(x);
+      const v = map ? map(getVal(x)) : getVal(x);
       if (!(v > 0)) continue;
       const k = base + Math.floor(x / pool);
       if (v > values[k]) values[k] = v;
@@ -153,7 +162,7 @@ export function decodeGrib2(buf, { pool = 3 } = {}) {
   } else if (pack.tmpl === 0) {
     if (pack.bits === 0) {
       // Constant field: every value is the reference value.
-      const v = pack.r / dec;
+      const v = map ? map(pack.r / dec) : pack.r / dec;
       if (v > 0) values.fill(v);
     } else {
       let bit = 0;
@@ -280,9 +289,9 @@ export function encodePng(width, height, rgba) {
 
 // The grid as a coloured overlay in Web Mercator rows, so a plain Leaflet
 // imageOverlay over gridBounds() lines up with the map at every latitude.
+// `colorAt(k)` gives the RGBA for grid cell k, or null for clear.
 const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-export function overlayPng(g, kind) {
-  const stops = kind === 'hail' ? HAIL_COLORS : ROTATION_COLORS;
+function mercatorPng(g, colorAt) {
   const b = gridBounds(g);
   const yN = mercY(b.north);
   const yS = mercY(b.south);
@@ -295,13 +304,73 @@ export function overlayPng(g, kind) {
     const lat = (2 * Math.atan(Math.exp(my)) - Math.PI / 2) * 180 / Math.PI;
     const r = Math.min(g.rows - 1, Math.max(0, Math.floor((g.north - lat) / g.dLat)));
     for (let c = 0; c < width; c++) {
-      const v = g.values[r * g.cols + c];
-      if (!(v > 0)) continue;
-      const col = colorOf(stops, v);
+      const col = colorAt(r * g.cols + c);
       if (col) rgba.set(col, (y * width + c) * 4);
     }
   }
   return encodePng(width, height, rgba);
+}
+
+export function overlayPng(g, kind) {
+  const stops = kind === 'hail' ? HAIL_COLORS : ROTATION_COLORS;
+  return mercatorPng(g, (k) => {
+    const v = g.values[k];
+    return v > 0 ? colorOf(stops, v) : null;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Rain or snow, from the radars
+
+// MRMS PrecipFlag codes -> what is falling. 0 is "no precipitation" and
+// negative values are "no coverage". Codes 1, 6, 10, 91 and 96 are kinds of
+// rain (warm, convective, cold, and two tropical mixes); 3 is snow; 7 is rain
+// mixed with hail. MRMS has no freezing rain or sleet code: the model fills
+// those in on the map.
+export const PRECIP_FLAG_TYPE = { 1: 'rain', 3: 'snow', 6: 'rain', 7: 'hail', 10: 'rain', 91: 'rain', 96: 'rain' };
+// Pooling keeps the "biggest" type in a block: hail over snow over rain.
+export const RADAR_PTYPE_RANK = { rain: 1, snow: 2, hail: 3 };
+export const RADAR_PTYPE_FROM_RANK = [null, 'rain', 'snow', 'hail'];
+export const precipFlagRank = (v) => RADAR_PTYPE_RANK[PRECIP_FLAG_TYPE[Math.round(v)]] || 0;
+
+// Colours by reflectivity (dBZ): rain in greens to reds, snow in blues to
+// white, hail in pink to white. The radar's usual rain colours, but snow
+// reads as snow at a glance.
+export const RADAR_PTYPE_COLORS = {
+  rain: [[0, [150, 230, 150, 150]], [15, [80, 200, 80, 185]], [25, [20, 150, 20, 210]], [35, [250, 225, 0, 225]], [45, [255, 140, 0, 235]], [50, [230, 0, 0, 240]], [60, [200, 0, 200, 245]]],
+  snow: [[0, [185, 215, 255, 160]], [12, [120, 175, 250, 195]], [20, [50, 120, 235, 220]], [28, [25, 60, 190, 240]], [36, [235, 240, 255, 250]]],
+  hail: [[0, [255, 90, 200, 235]], [55, [255, 255, 255, 250]]],
+};
+const RADAR_PTYPE_LABELS = { rain: 'Rain', snow: 'Snow', hail: 'Rain with hail' };
+const css = (c) => `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})`;
+export const radarPtypeLegend = () => Object.entries(RADAR_PTYPE_COLORS).map(([type, stops]) => ({
+  type, label: RADAR_PTYPE_LABELS[type], colors: stops.map(([, c]) => css(c)),
+}));
+
+// Overlay from the pooled type ranks and (when it lines up) the pooled reflectivity.
+export function ptypeOverlayPng(types, dbz) {
+  const aligned = dbz && dbz.cols === types.cols && dbz.rows === types.rows;
+  return mercatorPng(types, (k) => {
+    const t = RADAR_PTYPE_FROM_RANK[types.values[k]];
+    if (!t) return null;
+    return colorOf(RADAR_PTYPE_COLORS[t], aligned ? dbz.values[k] : 0);
+  });
+}
+
+// How many grid cells of each type are in a box (for "snow and rain in view").
+export function radarPtypeCounts(types, { north, south, east, west }) {
+  const out = { rain: 0, snow: 0, hail: 0 };
+  const r0 = Math.max(0, Math.floor((types.north - north) / types.dLat));
+  const r1 = Math.min(types.rows - 1, Math.floor((types.north - south) / types.dLat));
+  const c0 = Math.max(0, Math.floor((west - types.west) / types.dLon));
+  const c1 = Math.min(types.cols - 1, Math.floor((east - types.west) / types.dLon));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const t = RADAR_PTYPE_FROM_RANK[types.values[r * types.cols + c]];
+      if (t) out[t]++;
+    }
+  }
+  return out;
 }
 
 export const gridBounds = (g) => ({ north: g.north, south: g.north - g.rows * g.dLat, west: g.west, east: g.west + g.cols * g.dLon });
@@ -328,33 +397,67 @@ export class Mrms {
     Object.assign(this, { fetchImpl, cache, log });
   }
 
+  async download(dir, opts) {
+    const res = await this.fetchImpl(dirUrl(dir), { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new UpstreamError('MRMS', res.status);
+    let buf = Buffer.from(await res.arrayBuffer());
+    if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
+    return decodeGrib2(buf, { pool: 3, ...opts });
+  }
+
   // The decoded grid for a product, refreshed every 4 minutes, served stale up to 30.
+  // For ptype, `g` holds the rain/snow/hail ranks and `dbz` the reflectivity.
   grid(product) {
     if (!MRMS_PRODUCTS[product]) throw Object.assign(new Error('Unknown product'), { statusCode: 404 });
     return this.cache.wrapStale(`mrms:${product}`, 4 * MIN, 30 * MIN, async () => {
-      const res = await this.fetchImpl(mrmsUrl(product), { signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new UpstreamError('MRMS', res.status);
-      let buf = Buffer.from(await res.arrayBuffer());
-      if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
-      const g = decodeGrib2(buf, { pool: 3 });
       const kind = MRMS_PRODUCTS[product].kind;
+      if (kind === 'ptype') {
+        const [types, dbz] = await Promise.allSettled([
+          this.download(MRMS_PRODUCTS.ptype.dir, { map: precipFlagRank }),
+          this.download(REFLECTIVITY_DIR),
+        ]);
+        if (types.status === 'rejected') throw types.reason;
+        // Without reflectivity the types still draw, in their lightest shade.
+        if (dbz.status === 'rejected') this.log.warn?.({ err: dbz.reason?.message }, 'MRMS reflectivity unavailable; rain/snow drawn without shading');
+        const shade = dbz.status === 'fulfilled' ? dbz.value : null;
+        return { g: types.value, dbz: shade, png: ptypeOverlayPng(types.value, shade), at: Date.now() };
+      }
+      const { dir, scale } = MRMS_PRODUCTS[product];
+      const g = await this.download(dir, scale ? { map: (v) => v * scale } : {});
       return { g, png: overlayPng(g, kind), at: Date.now() };
     });
   }
 
-  async info(product) {
+  async info(product, box = null) {
     const { g } = await this.grid(product);
     const p = MRMS_PRODUCTS[product];
-    return {
+    const out = {
       id: product, name: p.name, kind: p.kind, hours: p.hours, bounds: gridBounds(g),
       validTime: g.validTime ? new Date(g.validTime).toISOString() : null,
-      image: `/api/mrms/${product}/overlay.png`, legend: legendFor(p.kind),
+      image: `/api/mrms/${product}/overlay.png`, legend: p.kind === 'ptype' ? radarPtypeLegend() : legendFor(p.kind),
       source: 'NOAA MRMS (Multi-Radar Multi-Sensor)',
     };
+    if (p.kind === 'ptype' && box) out.counts = radarPtypeCounts(g, box);
+    return out;
   }
 
   async png(product) {
     return (await this.grid(product)).png;
+  }
+
+  // What the radars say about one storm: the biggest hail and strongest spin
+  // within `miles` in the last hour, and what is falling there now. Each part
+  // is left out when its feed can't be reached.
+  async stormNear(l, { miles = 6 } = {}) {
+    const [hail, rot, ptype] = await Promise.allSettled([this.grid('hail1'), this.grid('rotation1'), this.grid('ptype')]);
+    const out = {};
+    if (hail.status === 'fulfilled') {
+      const mm = maxNear(hail.value.g, l, miles);
+      out.hail = { mm: Math.round(mm * 10) / 10, inches: Math.round((mm / 25.4) * 100) / 100, word: mm >= 6.35 ? hailWord(mm / 25.4) : null };
+    }
+    if (rot.status === 'fulfilled') out.rotation = Math.round(maxNear(rot.value.g, l, miles) * 10000) / 10000;
+    if (ptype.status === 'fulfilled') out.falling = RADAR_PTYPE_FROM_RANK[maxNear(ptype.value.g, l, miles)] || null;
+    return out;
   }
 
   // Did hail fall or a rotation track pass near a place?
@@ -376,7 +479,13 @@ export class Mrms {
 }
 
 export function registerMrms(app, { mrms, latLonSchema, loc }) {
-  app.get('/api/mrms/:product/info', async (req) => mrms.info(req.params.product));
+  app.get('/api/mrms/:product/info', async (req) => {
+    // Optional view box, for counts of rain and snow in view on the ptype layer.
+    const q = req.query || {};
+    const [south, west, north, east] = ['south', 'west', 'north', 'east'].map((k) => Number(q[k]));
+    const box = [south, west, north, east].every(Number.isFinite) ? { south, west, north, east } : null;
+    return mrms.info(req.params.product, box);
+  });
   app.get('/api/mrms/:product/overlay.png', async (req, reply) => {
     const png = await mrms.png(req.params.product);
     return reply.type('image/png').header('cache-control', 'public, max-age=120').send(png);

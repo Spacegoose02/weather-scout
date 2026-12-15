@@ -205,9 +205,11 @@ export function ptypeCounts(cells = '') {
 
 // Footer line for the rain/snow layer, e.g. "Snow and mix in view".
 export function ptypeInfo(counts) {
-  const present = Object.keys(PTYPES).filter((k) => counts?.[k] > 0);
+  // `hail` comes from the radar layer only (rain mixed with hail).
+  const short = { ...Object.fromEntries(Object.entries(PTYPES).map(([k, t]) => [k, t.short])), hail: 'hail' };
+  const present = Object.keys(short).filter((k) => counts?.[k] > 0);
   if (!present.length) return 'No rain or snow in view';
-  const words = present.map((k) => PTYPES[k].short);
+  const words = present.map((k) => short[k]);
   const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0];
   return `${list[0].toUpperCase()}${list.slice(1)} in view`;
 }

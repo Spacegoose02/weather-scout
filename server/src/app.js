@@ -536,7 +536,9 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerHazards(app, { hazards, requireUser, latLonSchema, loc, boxSchema, forecast, settle, air: fireAir });
   // Across the US, and the storm week ahead (SPC days 1-8).
   registerNational(app, { cache, fetchImpl, hazards, nwsUserAgent: cfg.nwsUserAgent, latLonSchema, loc, settle });
-  const stormCells = new StormCellService(cache, fetchImpl, { log: app.log });
+  // Hail swaths, rotation tracks and rain/snow on radar (NOAA MRMS). Storm report cards read them too.
+  const mrms = new Mrms({ fetchImpl, cache, log: app.log });
+  const stormCells = new StormCellService(cache, fetchImpl, { log: app.log, lightning, mrms });
   registerStormCells(app, { cells: stormCells, latLonSchema, loc, boxSchema });
   if (push) push.cellsFor = (place) => stormCells.approaching(place);
   registerTrip(app, { trips: new TripService(cache, fetchImpl, { userAgent: cfg.nwsUserAgent }), defaultUnits: cfg.units });
@@ -561,8 +563,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerFeedHealth(app, { health: feedHealth, extra: () => ({ keys: { airnow: !!cfg.env.AIRNOW_API_KEY, purpleair: !!cfg.env.PURPLEAIR_API_KEY, pollen: !!cfg.env.GOOGLE_POLLEN_API_KEY } }) });
   const nowcast = new RadarNowcast(cache, fetchImpl, { log: app.log });
   registerRadarNowcast(app, { nowcast, latLonSchema, loc });
-  // Hail swaths and rotation tracks (NOAA MRMS).
-  registerMrms(app, { mrms: new Mrms({ fetchImpl, cache, log: app.log }), latLonSchema, loc });
+  registerMrms(app, { mrms, latLonSchema, loc });
   // Northern lights tonight (NOAA SWPC Kp forecast and OVATION), with tonight's clouds.
   const aurora = new AuroraService(cache, fetchImpl);
   const auroraFor = (l, fc) => aurora.outlook(l, fc);

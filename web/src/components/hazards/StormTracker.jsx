@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
 import { CELL_LEVELS, cellSummary, etaText } from '../../../../shared/stormcells.js';
+import StormReportCard from './StormReportCard.jsx';
 
 // Storm tracker: storm cells the NEXRAD radars are following within 100 miles,
 // which way each is moving and, for the ones on course for you, when they
@@ -24,6 +25,7 @@ export function headline(cells, kid = false) {
 export default function StormTracker({ location, kidMode, size }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
+  const [open, setOpen] = useState(null);
   useEffect(() => {
     let live = true;
     const load = () => api(`/api/cells/near?lat=${location.lat}&lon=${location.lon}&miles=100`)
@@ -58,6 +60,10 @@ export default function StormTracker({ location, kidMode, size }) {
                   {c.moving && ` · moving ${c.moving} at ${c.mph} mph`}
                   {c.threat && !c.threat.overhead && <b> · here {etaText(c.threat.eta)}</b>}
                 </span>
+                <button type="button" className="cell-open" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                  {open === c.id ? 'Hide card' : '📋 Report card'}
+                </button>
+                {open === c.id && <StormReportCard id={c.id} kidMode={kidMode} />}
               </li>
             );
           })}

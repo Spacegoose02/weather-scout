@@ -80,6 +80,13 @@ A looping NEXRAD radar with alert outlines. Use **▶ / ❚❚** and the slider 
 road cameras, lightning, storm tracks, hail and rotation swaths, rain, snow and ice, wind flow, wildfires,
 hurricane cones and spaghetti models, weather reports and more.
 
+**🌨️ Rain, snow & ice** colors the radar by what is falling, straight from the radars (NOAA MRMS): rain in
+greens to reds, snow in blues, rain with hail in pink, light to heavy. Mix and freezing rain, which radar
+can't tell apart, come from the forecast model. Tap a **⛈️ storm track** pin and then **📋 Storm report card**
+to see that storm's rain core, height, lightning (with a heads-up when the flash rate jumps), hail, spin and
+motion, each graded from none to extreme, plus power stars from its strongest stat. The ⛈️ Storm tracker
+card on Today has the same report card under each storm.
+
 **⛶ Full screen** opens the full radar: single radar sites (with velocity, correlation coefficient and the
 other dual-pol products, each with a *What am I seeing?* guide), echo tops, rain totals, HRRR future radar,
 every active warning in the country with a list, and the SPC severe outlooks. **🌬️ Windy wind map** opens
