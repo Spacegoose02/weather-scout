@@ -754,3 +754,19 @@ html.embed-map, html.embed-map body { background: #0f1420; }
 .fire-latest-more summary { cursor: pointer; font-weight: 600; margin-top: 6px; }
 .fire-stats b { overflow-wrap: break-word; }
 @media (max-width: 480px) { .fire-stats b { font-size: 1.02em; } }
+
+/* Storm report cards (map popup and storm tracker) */
+.report-card { display: grid; gap: 6px; min-width: 220px; }
+.report-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.storm-stars { color: #f2b01e; letter-spacing: 1px; white-space: nowrap; }
+.storm-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.storm-stats li { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: baseline; }
+.storm-stats .stat-name { font-size: .85rem; white-space: nowrap; }
+.storm-stats b { text-align: right; font-size: .85rem; }
+.storm-stats .stat-bar { grid-column: 1 / -1; display: block; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 12%, transparent); position: relative; overflow: hidden; }
+.storm-stats .stat-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--c); border-radius: 3px; }
+.storm-stats small { grid-column: 1 / -1; opacity: .75; font-size: .75rem; }
+.storm-note { margin: 0; padding: 4px 8px; border-radius: 8px; font-size: .8rem; background: color-mix(in srgb, #f08a24 15%, transparent); }
+.card-btn { margin-top: 4px; justify-self: start; }
+.ptype-radar-legend .ptype-bar { width: 36px; }
+.ptype-radar-overlay { image-rendering: auto; }

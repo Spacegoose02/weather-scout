@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { decodeGrib2, maxNear, maxIn, hailWord, hailText, rotationText, overlayPng, gridBounds, mrmsUrl } from '../src/mrms.js';
+import { decodeGrib2, maxNear, maxIn, hailWord, hailText, rotationText, overlayPng, gridBounds, mrmsUrl, precipFlagRank, ptypeOverlayPng, radarPtypeCounts, RADAR_PTYPE_FROM_RANK, Mrms } from '../src/mrms.js';
 import { decodePng } from '../src/channel/png.js';
 import { testApp, mockFetch } from './helpers.js';
 
@@ -153,4 +153,90 @@ test('MRMS endpoints: info, overlay and "did hail hit here?"', async () => {
   assert.equal((await app.inject({ url: '/api/mrms/nope/info' })).statusCode, 404);
   assert.match(mrmsUrl('rotation24'), /RotationTrack1440min\/MRMS_RotationTrack1440min\.latest\.grib2\.gz$/);
   await app.close();
+});
+
+// PrecipFlag over the same 30 x 30 cells: a band of snow in the north rows,
+// rain in the middle, one rain-with-hail cell, nothing (0) or no coverage (-3)
+// elsewhere. Stored with r = -3 so -3 is integer 0.
+function flagGrid() {
+  const ni = 30;
+  const nj = 30;
+  const ints = new Array(ni * nj).fill(3); // 0: no precipitation
+  for (let x = 0; x < ni; x++) {
+    ints[1 * ni + x] = 3 + 3; // snow
+    ints[15 * ni + x] = 3 + (x % 2 ? 1 : 10); // warm and cold stratiform rain
+  }
+  ints[15 * ni + 16] = 3 + 7; // rain with hail, where the hail grid has its stone
+  ints[29 * ni + 29] = 0; // -3: no coverage
+  return grib({ ni, nj, la1: 37.70, lo1: 360 - 77.60, ints, r: -3, d: 0 });
+}
+function reflGrid() {
+  const ni = 30;
+  const nj = 30;
+  const ints = new Array(ni * nj).fill(0);
+  for (let x = 0; x < ni; x++) { ints[1 * ni + x] = 250; ints[15 * ni + x] = 480; } // 25 and 48 dBZ
+  return grib({ ni, nj, la1: 37.70, lo1: 360 - 77.60, ints });
+}
+
+test('precipitation flag codes become rain, snow and hail ranks', () => {
+  assert.deepEqual([0, 1, 3, 6, 7, 10, 91, 96, -3, 2].map((v) => RADAR_PTYPE_FROM_RANK[precipFlagRank(v)]), [null, 'rain', 'snow', 'rain', 'hail', 'rain', 'rain', 'rain', null, null]);
+  const types = decodeGrib2(flagGrid(), { pool: 3, map: precipFlagRank });
+  // The rain row (15) shares a pooled block with the hail cell; hail wins there.
+  assert.equal(RADAR_PTYPE_FROM_RANK[maxNear(types, { lat: 37.55, lon: -77.44 }, 0.5)], 'hail');
+  assert.equal(RADAR_PTYPE_FROM_RANK[maxNear(types, { lat: 37.55, lon: -77.58 }, 0.5)], 'rain');
+  assert.equal(RADAR_PTYPE_FROM_RANK[maxNear(types, { lat: 37.69, lon: -77.5 }, 0.5)], 'snow');
+  assert.equal(maxNear(types, { lat: 37.45, lon: -77.4 }, 0.5), 0);
+  const counts = radarPtypeCounts(types, gridBounds(types));
+  assert.deepEqual(counts, { rain: 9, snow: 10, hail: 1 });
+});
+
+test('rain/snow overlay is shaded by reflectivity and still draws without it', () => {
+  const types = decodeGrib2(flagGrid(), { pool: 1, map: precipFlagRank });
+  const dbz = decodeGrib2(reflGrid(), { pool: 1 });
+  const img = decodePng(ptypeOverlayPng(types, dbz));
+  const at = (x, row) => {
+    const y = Math.round(((row + 0.5) / 30) * img.height - 0.5);
+    return [...img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
+  };
+  const snow = at(3, 1);
+  const rain = at(3, 15);
+  assert.ok(snow[2] > snow[0] && snow[3] > 0, `snow is blue: ${snow}`);
+  assert.ok(rain[0] > 200 && rain[1] > 100 && rain[2] < 50, `48 dBZ rain is orange: ${rain}`);
+  assert.equal(at(3, 25)[3], 0, 'clear where nothing falls');
+  const plain = decodePng(ptypeOverlayPng(types, null));
+  assert.ok(plain.data.some((v, i) => i % 4 === 3 && v > 0), 'types alone still draw');
+});
+
+test('rain/snow layer endpoint and storm stats from MRMS', async () => {
+  const fetchImpl = mockFetch({
+    PrecipFlag: () => new Response(zlib.gzipSync(flagGrid())),
+    MergedReflectivityQCComposite: () => new Response(zlib.gzipSync(reflGrid())),
+    'mrms.ncep.noaa.gov': () => new Response(zlib.gzipSync(hailGrid())),
+  });
+  const { app } = await testApp({ fetchImpl });
+  const info = (await app.inject({ url: '/api/mrms/ptype/info?south=37.4&west=-77.6&north=37.7&east=-77.3' })).json();
+  assert.equal(info.kind, 'ptype');
+  assert.deepEqual(info.legend.map((l) => l.type), ['rain', 'snow', 'hail']);
+  assert.ok(info.counts.snow > 0 && info.counts.rain > 0);
+  const png = await app.inject({ url: '/api/mrms/ptype/overlay.png' });
+  assert.equal(png.headers['content-type'], 'image/png');
+  assert.equal((await app.inject({ url: '/api/mrms/ptype/info' })).json().counts, undefined, 'no box, no counts');
+  await app.close();
+
+  const mrms = new Mrms({ fetchImpl, cache: { wrapStale: (k, a, b, fn) => fn() }, log: { warn() {} } });
+  const near = await mrms.stormNear({ lat: 37.55, lon: -77.44 }, { miles: 3 });
+  assert.equal(near.hail.word, 'quarter');
+  assert.equal(near.falling, 'hail');
+  assert.ok(near.rotation >= 0);
+});
+
+test('rotation tracks are read in MRMS units of 0.001 s⁻¹ and turned into s⁻¹', async () => {
+  const ints = new Array(900).fill(0);
+  ints[15 * 30 + 16] = 120; // 12.0 (0.001 s⁻¹) with D=1: a strong rotation track
+  const rot = grib({ ni: 30, nj: 30, la1: 37.70, lo1: 360 - 77.60, ints });
+  const fetchImpl = mockFetch({ RotationTrack: () => new Response(zlib.gzipSync(rot)), 'mrms.ncep.noaa.gov': () => new Response(zlib.gzipSync(hailGrid())) });
+  const mrms = new Mrms({ fetchImpl, cache: { wrapStale: (k, a, b, fn) => fn() }, log: { warn() {} } });
+  const near = await mrms.near({ lat: 37.55, lon: -77.44 });
+  assert.equal(near.rotation.value, 0.012);
+  assert.match(near.rotation.text, /A strong rotation track/);
 });

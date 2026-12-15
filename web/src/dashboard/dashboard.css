@@ -410,3 +410,5 @@
 .fire-list .fire-open:focus-visible { outline: 2px solid #f47b20; }
 .fire-all { justify-self: start; }
 .hail-pill { font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffb020; color: #2a1800; }
+.cell-list .cell-open { grid-column: 2; justify-self: start; margin-top: 2px; padding: 2px 8px; font-size: .8rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; cursor: pointer; }
+.cell-list .report-card { grid-column: 1 / -1; margin-top: 4px; }

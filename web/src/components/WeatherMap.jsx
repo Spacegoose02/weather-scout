@@ -713,7 +713,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
           </div>
         )}
         {full && show.lightning && <LightningLegend miles={lightningMiles} units={units} />}
-        {show.ptype && stormLayers.counts && <PtypeLegend />}
+        {show.ptype && stormLayers.counts && <PtypeLegend radar={stormLayers.radarLegend} />}
         {(show.smoke || show.sensors) && <AqiLegend />}
         <MrmsLegend legends={mrmsLayers.legends} />
         {show.spaghetti && storms?.length > 0 && <SpaghettiLegend />}
@@ -757,11 +757,21 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
   );
 }
 
-// Colors of the rain / snow / mix / ice tint.
-function PtypeLegend() {
+// Colors of the rain / snow / mix / ice layer. With the radar on, rain, snow
+// and hail are light-to-heavy bars and the model adds mix and ice.
+function PtypeLegend({ radar }) {
+  if (!radar) {
+    return (
+      <div className="ptype-legend" aria-label="Rain and snow colors">
+        {Object.entries(PTYPES).map(([k, t]) => <span key={k}><i style={{ background: t.color }} />{t.label}</span>)}
+      </div>
+    );
+  }
   return (
-    <div className="ptype-legend" aria-label="Rain and snow colors">
-      {Object.entries(PTYPES).map(([k, t]) => <span key={k}><i style={{ background: t.color }} />{t.label}</span>)}
+    <div className="ptype-legend ptype-radar-legend" aria-label="Rain and snow colors, light to heavy">
+      {radar.map((r) => <span key={r.type}><i className="ptype-bar" style={{ background: `linear-gradient(90deg, ${r.colors.join(', ')})` }} />{r.label}</span>)}
+      {['mix', 'ice'].map((k) => <span key={k} title="From the forecast model: radar can't tell these apart"><i style={{ background: PTYPES[k].color }} />{PTYPES[k].label}*</span>)}
+      <small className="hint">Light to heavy · *model estimate</small>
     </div>
   );
 }
