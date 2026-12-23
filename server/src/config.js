@@ -137,6 +137,13 @@ export function loadConfig(env = process.env) {
       search: bool(env.STORM_CHASER_SEARCH, true),
     },
     camerasFile: env.CAMERAS_FILE || path.join(dataDir, 'cameras.json'),
+    // Family backups (Family & settings › Backups): one automatic backup a day, the
+    // newest BACKUP_KEEP kept (0 turns the daily one off). BACKUP_DIR can point at
+    // another disk or share, so a dead drive doesn't take the backups with it.
+    backup: {
+      dir: path.resolve(env.BACKUP_DIR || path.join(dataDir, 'backups')),
+      keep: Math.min(90, Math.max(0, Math.round(num(env.BACKUP_KEEP, 7)))),
+    },
     // The Weather Scout Channel (/channel, and live TV streams for IPTV apps).
     channel: {
       enabled: bool(env.CHANNEL, true),

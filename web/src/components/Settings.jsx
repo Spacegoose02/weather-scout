@@ -29,6 +29,12 @@ export default function Settings({ user, sso, units, onUnits, language = 'en', o
               {!sso && <button onClick={onSignIn}>{t('Sign in')}</button>}
             </div>
           )}
+          {user && (
+            <div className="prefs-row">
+              <span>{t('📦 My journal, photos and badges')}<small className="hint" style={{ display: 'block' }}>{t('Download them as a .zip to keep: the journal opens in any spreadsheet, the photos are plain picture files.')}</small></span>
+              <a className="button ghost" href="/api/me/export" download>{t('Download')}</a>
+            </div>
+          )}
           <div className="prefs-row">
             <span>{t('Units')}</span>
             <span className="seg" role="group" aria-label={t('Units')}>
@@ -90,7 +96,7 @@ export default function Settings({ user, sso, units, onUnits, language = 'en', o
           <section className="prefs-group" aria-labelledby="set-family">
             <h3 id="set-family">{t('👪 Family & settings')}</h3>
             <div className="prefs-row">
-              <span>{t('People, AI and voice, app keys, connected apps, news, stations and camera feeds')}</span>
+              <span>{t('People, backups, AI and voice, app keys, connected apps, news, stations and camera feeds')}</span>
               <button className="ghost" onClick={onAdmin}>{t('Open Family & settings')}</button>
             </div>
           </section>

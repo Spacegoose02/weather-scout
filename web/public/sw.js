@@ -177,12 +177,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // The watch page and the weather channel are their own pages, not the app shell.
   if (url.pathname === '/channel' || url.pathname.startsWith('/channel/')) return;
-  if (req.mode === 'navigate' && url.pathname !== '/watch.html') return event.respondWith(page(event));
-  if (url.pathname.startsWith('/assets/')) return event.respondWith(asset(event));
+  // Before the page check: a download link (backups, a family export) is a navigation too.
   if (url.pathname.startsWith('/api/')) {
-    if (OFFLINE_API.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) event.respondWith(api(event));
+    if (req.mode !== 'navigate' && OFFLINE_API.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) event.respondWith(api(event));
     return;
   }
+  if (req.mode === 'navigate' && url.pathname !== '/watch.html') return event.respondWith(page(event));
+  if (url.pathname.startsWith('/assets/')) return event.respondWith(asset(event));
   if (/\.(png|webp|svg|ico|webmanifest|woff2?)$/.test(url.pathname)) event.respondWith(staticFile(event));
 });
 
