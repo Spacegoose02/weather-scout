@@ -133,7 +133,7 @@ test('Canada and Mexico radar from RainViewer pairs with the US loop', async () 
   });
   const fill = await worldRadarFrames(fetchImpl);
   assert.equal(fill.length, 2);
-  assert.equal(fill[0].url, 'https://tilecache.rainviewer.com/v2/radar/def456/256/{z}/{x}/{y}/2/1_1.png');
+  assert.equal(fill[0].url, 'https://tilecache.rainviewer.com/v2/radar/def456/256/{z}/{x}/{y}/2/0_0.png');
   const r = withWorldRadar(radarFrames(Date.parse('2026-11-02T18:07:00Z')), fill);
   assert.match(r.frames.at(-1).fill, /abc123/);
   assert.match(r.frames[0].fill, /def456/); // 17:15, before any fill frame: oldest one
