@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS media_hidden (
 
 // Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS.
 const ADDED_COLUMNS = {
+  app_keys: [
+    ['scopes', "TEXT NOT NULL DEFAULT 'apps'"], // comma list: apps, ai (see appkeys.js)
+  ],
   push_subscriptions: [
     ['briefing_time', 'TEXT'], // "HH:MM" local time for Rocky's morning briefing, or NULL
     ['briefing_sent', 'TEXT'], // local date (YYYY-MM-DD) of the last briefing sent

@@ -31,7 +31,8 @@ import * as modelMaps from './providers/modelmaps.js';
 import { MAP_AREAS, MAP_MODELS, MAP_RANGES, defaultArea, gridFor } from '../../shared/modelmap.js';
 import { registerLongRange } from './longrange.js';
 import { kidReport } from './kid.js';
-import { AppKeys } from './appkeys.js';
+import { AppKeys, KEY_SCOPES } from './appkeys.js';
+import { registerMcp } from './mcp.js';
 import { healthReport } from './health.js';
 import { allergyReport } from './allergy.js';
 import { moonPhase, moonPhases } from './sky.js';
@@ -1076,8 +1077,16 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   app.get('/api/admin/app-keys', { preHandler: requireAdmin }, async () => ({ keys: appKeys.list() }));
   app.post('/api/admin/app-keys', {
     preHandler: requireAdmin,
-    schema: { body: { type: 'object', required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 60 } } } },
-  }, async (req) => appKeys.create(req.body.name));
+    schema: {
+      body: {
+        type: 'object', required: ['name'],
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 60 },
+          scopes: { type: 'array', minItems: 1, maxItems: KEY_SCOPES.length, uniqueItems: true, items: { type: 'string', enum: KEY_SCOPES } },
+        },
+      },
+    },
+  }, async (req) => appKeys.create(req.body.name, req.body.scopes));
   app.delete('/api/admin/app-keys/:id', { preHandler: requireAdmin }, async (req, reply) =>
     (appKeys.revoke(Number(req.params.id)) ? { ok: true } : reply.code(404).send({ error: 'No such key.' })));
 
@@ -1206,6 +1215,14 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     return view === 'week' ? weekTile(s, fc) : nowTile(s, fc);
   });
   // Weather pictures for those tiles. Open like /rocky/*.png: the browser loads them.
+  // ---- MCP connector for AI assistants (docs/AI.md) ----------------------------
+  registerMcp(app, {
+    appKeys, cfg, loc, forecast, alerts, air, settle, summary, nextRainText, cameras, lightning,
+    geocode: (q) => cache.wrap(`geo:${q.toLowerCase()}`, 24 * 60 * MIN, () => openMeteo.geocode(q, fetchImpl)),
+    spc: async (l) => (inLower48(l) ? severeFor(l, { cache, fetchImpl, settle }) : { outsideUs: true }),
+    tropics: activeStorms,
+  });
+
   app.get('/api/connect/icon/:name', async (req, reply) => {
     const svg = iconSvg(String(req.params.name).replace(/\.svg$/, ''));
     if (!svg) return reply.code(404).send({ error: 'No such icon.' });
