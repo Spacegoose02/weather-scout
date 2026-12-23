@@ -3,6 +3,7 @@ import { api } from '../../api.js';
 import { icon, round } from '../../format.js';
 import { questionFor, SKY_PICKS, SKY, WIND_PICKS } from './questions.js';
 import { t, lang, locale, condLabel } from '../../i18n.js';
+import { localDay } from '../../day.js';
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -26,7 +27,7 @@ function ClassLog({ user, units, onSignIn, suggestion }) {
     e.preventDefault();
     setErr('');
     try {
-      await api('/api/classroom/log', { method: 'POST', body: { ...form, temp: form.temp === '' ? null : Number(form.temp), units } });
+      await api('/api/classroom/log', { method: 'POST', body: { ...form, day: localDay(), temp: form.temp === '' ? null : Number(form.temp), units } });
       setForm(null);
       load();
     } catch (x) {

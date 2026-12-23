@@ -3,7 +3,7 @@ import L from 'leaflet';
 import { api } from '../../api.js';
 import { baseMap } from '../basemap.js';
 import { speak, stopSpeaking, canSpeak } from '../../kid/speak.js';
-import { trackProgress } from '../../kid/badges.js';
+import { trackProgress, localDay } from '../../kid/badges.js';
 import { prefersLessMotion } from '../../a11y.js';
 import './replay.css';
 
@@ -132,7 +132,7 @@ function Player({ storm, kid, onFinished }) {
   );
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localDay();
 
 // Storm replay: famous storms, the biggest rain near you this week, or any day since 1995.
 export default function StormReplay({ location, kidMode = false, audience }) {

@@ -23,8 +23,10 @@ import ScienceStation from './science/ScienceStation.jsx';
 import '../kid/kid.css';
 import { openSafety } from '../safety/useSafetyPlan.js';
 import { rockySays } from '../kid/rockySays.js';
+import { localDay } from '../day.js';
 
-const todayKey = () => `weather-scout:checklist:${new Date().toISOString().slice(0, 10)}`;
+// The kid's own calendar day, so the checklist doesn't reset at 7 PM (midnight UTC).
+const todayKey = () => `weather-scout:checklist:${localDay()}`;
 
 function useChecklist() {
   const [done, setDone] = useState(() => {

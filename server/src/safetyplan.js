@@ -6,6 +6,7 @@
 // log a drill, so kids can help pack. Guests can read it, minus the contacts
 // (phone numbers stay with people who have an account).
 import { cleanPlan, defaultPlan, hazardFor, shelterLine } from '../../shared/safety-plan.js';
+import { dayAt } from './homeday.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS safety_plan (
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS safety_plan (
 );
 `;
 
-export function registerSafetyPlan(app, { db, requireUser, requireAdmin }) {
+export function registerSafetyPlan(app, { db, requireUser, requireAdmin, homeToday = async () => dayAt() }) {
   db.exec(SCHEMA);
   const get = db.prepare('SELECT data, updated_by, updated_at FROM safety_plan WHERE id = 1');
   const put = db.prepare(`INSERT INTO safety_plan (id, data, updated_by, updated_at) VALUES (1, ?, ?, datetime('now'))
@@ -79,7 +80,7 @@ export function registerSafetyPlan(app, { db, requireUser, requireAdmin }) {
     preHandler: requireUser,
     schema: { body: { type: ['object', 'null'], properties: { day: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } } } },
   }, async (req, reply) => {
-    const day = req.body?.day || new Date().toISOString().slice(0, 10);
+    const day = req.body?.day || await homeToday();
     if (day > new Date(Date.now() + 36 * 3_600_000).toISOString().slice(0, 10)) return reply.code(400).send({ error: 'A drill can only be logged once it happened.' });
     const { plan } = load();
     save({ ...plan, lastDrill: day }, req.user);

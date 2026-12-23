@@ -6,6 +6,7 @@
 // Images are proxied through our server like cameras, so kids' browsers only
 // talk to us.
 import crypto from 'node:crypto';
+import { dayAt } from './homeday.js';
 
 const HOUR = 3600_000;
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
@@ -403,13 +404,13 @@ export class StormPhotoService {
 
 const DATE = '^\\d{4}-\\d{2}-\\d{2}$';
 
-export function registerStormPhoto(app, { db, cache, fetchImpl, requireAdmin }) {
+export function registerStormPhoto(app, { db, cache, fetchImpl, requireAdmin, homeToday = async () => dayAt() }) {
   const svc = new StormPhotoService(db, cache, fetchImpl);
 
   app.get('/api/storm-photo', {
     schema: { querystring: { type: 'object', properties: { date: { type: 'string', pattern: DATE } } } },
   }, async (req, reply) => {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || await homeToday();
     try {
       return await svc.today(date);
     } catch (e) {

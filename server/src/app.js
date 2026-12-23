@@ -69,6 +69,7 @@ import { MarineService, registerMarine } from './marine.js';
 import { HurricaneImpacts, registerHurricane } from './hurricane.js';
 import { ClimateService, registerClimate } from './climate.js';
 import { registerClassroom } from './classroom.js';
+import { dayAt } from './homeday.js';
 import { nextRain, nextRainText, nextRainShort } from '../../shared/glance.js';
 import { getScorecard } from './scorecard.js';
 import { ForecastService } from './forecastblend.js';
@@ -144,7 +145,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   const chasers = new ChaserService(cfg, cache, fetchImpl);
   const makePush = () => new PushService(db, cfg, { send: pushSend, log: app.log });
   let push = cfg.push.enabled ? makePush() : null;
-  const ai = new AiService(cfg, { fetchImpl, log: app.log });
+  const ai = new AiService(cfg, { fetchImpl, log: app.log, db });
   const stations = new StationService(cfg, { fetchImpl, log: app.log });
   const lightning = new LightningService(cfg, { fetchImpl, log: app.log, WebSocketImpl });
   // Lightning alerts keep the feeds running even when nobody has the map open.
@@ -271,7 +272,9 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       app.log.warn({ err: err.message }, 'optional data source failed');
       return null;
     }
-  };
+  };  // Today's date at the home location (DEFAULT_LAT/LON), for anything stamped with a day.
+  const homeToday = async () => dayAt((await settle(forecast(loc(cfg.defaultLocation))))?.utcOffsetSeconds);
+
 
   // The compact, kid-safe summary shared by connected apps and the Windows widget.
   // Location defaults to the server's home location.
@@ -526,8 +529,8 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerLongRange(app, { cache, fetchImpl, ai, latLonSchema, loc, settle, modelMap });
 
   // ---- kid zone (saved progress, seasons photos, forecaster, field trips) ----
-  registerKidZone(app, { db, cameras, cache, fetchImpl, requireUser, latLonSchema, loc });
-  registerStormPhoto(app, { db, cache, fetchImpl, requireAdmin });
+  registerKidZone(app, { db, cameras, cache, fetchImpl, requireUser, latLonSchema, loc, homeToday });
+  registerStormPhoto(app, { db, cache, fetchImpl, requireAdmin, homeToday });
   registerDashboard(app, { db, requireUser, requireAdmin, cache, latLonSchema, loc });
   // Crowd reports, rivers and flash floods, wildfires (v0.7).
   const hazards = new HazardService(db, cache, fetchImpl, { log: app.log });
@@ -555,7 +558,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   registerOdds(app, { cache, fetchImpl, latLonSchema, loc });
   registerMarine(app, { marine: new MarineService(cache, fetchImpl, { userAgent: cfg.nwsUserAgent, log: app.log }), alerts, settle, latLonSchema, loc });
   registerHurricane(app, { impacts: hurricaneImpacts, latLonSchema, loc });
-  registerClassroom(app, { db, requireUser });
+  registerClassroom(app, { db, requireUser, homeToday });
   registerClimate(app, { climate: new ClimateService(cache, fetchImpl, { log: app.log }), latLonSchema, loc });
   const liveHub = new LiveHub({ alerts, storm: (p) => stormCells.approaching(p), log: app.log });
   registerLive(app, { hub: liveHub, latLonSchema, loc });
@@ -575,7 +578,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   });
   // Space weather: NOAA scales, flares, the solar wind and Kp.
   registerSpaceWeather(app, { space: new SpaceWeatherService(cache, fetchImpl, { aurora, log: app.log }) });
-  const safety = registerSafetyPlan(app, { db, requireUser, requireAdmin });
+  const safety = registerSafetyPlan(app, { db, requireUser, requireAdmin, homeToday });
   if (push) push.shelterFor = safety.shelterFor;
   const shelterFor = safety.shelterFor;
   registerHistory(app, { cache, fetchImpl, latLonSchema, loc, forecast, settle });
@@ -584,7 +587,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   // ---- last week and next week, kid citizen science, garden helper, weekly recap, storm replay ----
   const weekFor = (l) => cache.wrap(key('week', l), 30 * MIN, () => getWeek(l, fetchImpl));
   const science = new ScienceService(db, { week: weekFor, forecast: (l) => forecast(loc(l)), log: app.log });
-  registerScience(app, { science, requireUser, forecast, loc });
+  registerScience(app, { science, requireUser, forecast, loc, homeToday });
   app.get('/api/garden', { schema: latLonSchema }, async (req) => {
     const l = loc(req.query);
     const [wk, fc, odds] = await Promise.all([settle(weekFor(l)), forecast(l), l.lat >= 0 ? settle(seasonFor(l)) : null]);
@@ -605,7 +608,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     return { id: place.office, place: place.name, link: `https://www.weather.gov/${place.office.toLowerCase()}`, products: kid ? products.filter((p) => p.kidSafe) : products };
   };
   registerAi(app, {
-    ai, forecast, alerts, air, settle, loc, tropics: activeStorms, impacts: hurricaneImpacts,
+    ai, homeToday, forecast, alerts, air, settle, loc, tropics: activeStorms, impacts: hurricaneImpacts,
     fires: async (l) => hazards.firesNearPlace(l, { miles: FIRE_CONTEXT_MILES, windFrom: (await settle(forecast(l)))?.current?.windDir ?? null }),
     spc: async (l) => (inLower48(l) ? severeFor(l, { cache, fetchImpl, settle }) : { outsideUs: true }),
     // The News page's office card and story feed, for Ask Rocky to talk about.
@@ -704,7 +707,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     onChange: async (ev) => {
       if (!push) return;
       const morning = ev.date;
-      const today = new Date(Date.now() + ((await settle(forecast(loc(cfg.defaultLocation))))?.utcOffsetSeconds || 0) * 1000).toISOString().slice(0, 10);
+      const today = await homeToday();
       const dayWord = morning === today ? 'today' : morning > today ? (Date.parse(morning) - Date.parse(today) <= 86400_000 ? 'tomorrow' : `on ${new Date(`${morning}T12:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}`) : '';
       await push.broadcastRule('school', ev.key, schoolPushPayload({ ...ev, dayWord }, school.name));
     },
