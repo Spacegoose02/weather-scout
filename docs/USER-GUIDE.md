@@ -193,13 +193,33 @@ answering.
 
 Admins see **Open Family & settings** in Settings. Its tabs:
 
-- **People**: add family members, rename them, set passwords, make admins and link sign-in accounts.
+- **People**: add family members, rename them, set passwords, make admins and link sign-in accounts. **export** next to a name downloads that person's journal, photos and badges.
+- **Backups**: everything the family made (people, journals, Seasons photos, badges, dashboards, the safety plan
+  and these settings) in one file. See [Backups](#backups) below.
 - **Sign-in**: add "Sign in with…" providers (see [Signing in](AUTH.md)).
 - **AI & voice**: the AI helper (Claude or Ollama) and Rocky's read-aloud voice, with *Test connection*.
 - **App**: home place and units, camera and Windy keys, weather stations, Home Assistant, push and email alerts.
 - **Connected apps**, **News**, **Storm photos**, **Stations** and **Cameras**.
 
 Saved settings take effect right away and win over the container's environment variables.
+
+### Backups
+
+Weather Scout saves a backup every day by itself and keeps the newest 7. **💾 Back up now** saves one
+whenever you like (before an update is a good time). Each backup in the list can be downloaded, restored
+or deleted, and **📂 Restore from a file…** puts back a backup you downloaded earlier, even on a brand-new
+server: the family signs in with their old passwords and finds everything where they left it.
+
+Restoring replaces the family's data with what was in the backup, so a backup of the data as it is right
+now is saved first (listed as *saved just before a restore*). Restore that one to undo.
+
+Backups live in the `backups` folder inside `/data`. A copy on the same disk doesn't help if that disk
+dies, so download one now and then, or set `BACKUP_DIR` to a folder on another disk or share. A backup
+holds passwords (scrambled) and API keys, so keep it somewhere private.
+
+**Just my things:** in ⚙️ Settings, *📦 My journal, photos and badges* downloads a .zip with the journal as
+a spreadsheet (`journal.csv`), every Seasons photo as a picture file, and the badges and dashboard. That
+one is for keeping; to move the whole family to another server, use a backup.
 
 ## Signing in
 

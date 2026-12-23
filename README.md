@@ -351,6 +351,19 @@ decide who can reach this page at all:
 Every other variable in this README still works (handy for Docker Compose); a value saved in the app
 simply wins over it. Existing Unraid installs keep their variables as defaults.
 
+### Backups
+
+Everything the family makes (people, journals, Seasons photos, badges, dashboards, settings) is in one
+SQLite file in `/data`. Weather Scout saves a copy of it every day into `/data/backups` and keeps the
+newest 7; **Family & settings › Backups** can save one now, download one, and restore from a saved backup
+or an uploaded file (a backup of the current data is saved first, so a restore can be undone). Each person
+can also download their own journal, photos and badges as a .zip from ⚙️ Settings.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `BACKUP_KEEP` | `7` | Daily backups to keep. `0` turns the daily backup off (Back up now still works) |
+| `BACKUP_DIR` | `/data/backups` | Put backups on another disk or share, e.g. `/backups` mapped to `/mnt/user/backups/weather-scout` |
+
 ### HTTPS (for "Use my location" and phone alerts)
 
 Browsers only share GPS location, and only allow push notifications, on **https://** pages

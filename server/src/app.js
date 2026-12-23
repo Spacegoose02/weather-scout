@@ -86,6 +86,7 @@ import { EmailAlertService, registerEmailAlerts } from './email.js';
 import { SchoolService, registerSchool, schoolPushPayload } from './school.js';
 import { cleanOutfit, rockySvg } from '../../shared/rocky-outfit.js';
 import { registerChannel, channelPayload } from './channel.js';
+import { BackupService, registerBackup } from './backup.js';
 import { radarLoop, radarFor } from './channel/radar.js';
 import { inCoverage as inRadarCoverage } from './radarcast.js';
 import { latestObservations, multiForecast, outlookAreas } from './channel/feeds.js';
@@ -726,6 +727,7 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
   app.decorate('startBackground', () => {
     started = true;
     startPush();
+    backups.start();
     lightning.start();
     stations.start();
     homeAssistant.start();
@@ -936,6 +938,13 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
     auth.deleteUser(Number(req.params.id));
     return { ok: true };
   });
+  // ---- family backups and exports (backup.js) --------------------------------------
+  const backups = new BackupService(db, cfg, { log: app.log });
+  // Restored settings go live right away; services read everything else from the database.
+  registerBackup(app, { backups, db, auth, requireUser, requireAdmin, setSession, afterRestore: () => settings.apply() });
+  app.decorate('backups', backups);
+  app.addHook('onClose', async () => backups.stop());
+
   app.get('/api/admin/cameras', { preHandler: requireAdmin }, async () => ({ feeds: (await cameras.all()).feeds, needsKey: cameras.needingKeys() }));
   app.get('/api/admin/media', { preHandler: requireAdmin }, async () => ({ feeds: media.list() }));
   app.post('/api/admin/media', {

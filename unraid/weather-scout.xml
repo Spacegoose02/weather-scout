@@ -15,6 +15,7 @@
   <ExtraParams>--user 99:100</ExtraParams>
   <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="Port for the web app" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
   <Config Name="App data" Target="/data" Default="/mnt/user/appdata/weather-scout" Mode="rw" Description="Database (including everything set in Family &amp; settings), cameras.json and caches" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/weather-scout</Config>
+  <Config Name="Daily backups to keep" Target="BACKUP_KEEP" Default="7" Description="A backup of everything (people, journals, photos, badges, settings) is saved daily into /data/backups. 0 turns the daily backup off. Set BACKUP_DIR to keep them on another disk." Type="Variable" Display="advanced" Required="false" Mask="false">7</Config>
   <Config Name="Require sign-in" Target="AUTH_REQUIRED" Default="false" Description="true = must sign in to see anything. Kept here (not in the app) so a wrong setting can never lock you out." Type="Variable" Display="always" Required="false" Mask="false">false</Config>
   <Config Name="Admin username" Target="ADMIN_USERNAME" Default="" Description="Optional. Creates the first admin on start. Leave blank to create the admin on first visit instead." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Admin password" Target="ADMIN_PASSWORD" Default="" Type="Variable" Display="always" Required="false" Mask="true"></Config>

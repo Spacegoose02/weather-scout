@@ -6,11 +6,13 @@ import StormPhotoAdmin from './kid/StormPhotoAdmin.jsx';
 import AiSettingsPanel from './AiSettingsPanel.jsx';
 import AppSettingsPanel from './AppSettingsPanel.jsx';
 import SignInProviders from './SignInProviders.jsx';
+import BackupsPanel from './BackupsPanel.jsx';
 import './ai-settings.css';
 
 // The jump bar at the top of this long window.
 const ADMIN_SECTIONS = [
   ['people', '👪 People'],
+  ['backups', '💾 Backups'],
   ['signin', '🔐 Sign-in'],
   ['ai', '🤖 AI & voice'],
   ['app', '⚙️ App'],
@@ -129,6 +131,7 @@ export default function Admin({ me, onClose }) {
                 <label><input type="checkbox" checked={u.isAdmin} disabled={u.id === me.id} onChange={(e) => act(() => api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { isAdmin: e.target.checked } }))} /> admin</label>
               </td>
               <td className="row-actions">
+                <a className="link" href={`/api/admin/users/${u.id}/export`} download title={`${u.displayName}'s journal, photos and badges as a .zip`}>export</a>
                 <button className="link" onClick={() => resetPassword(u)}>password</button>
                 {u.id !== me.id && <button className="link danger" onClick={() => confirm(`Remove ${u.username}?`) && act(() => api(`/api/admin/users/${u.id}`, { method: 'DELETE' }))}>remove</button>}
               </td>
@@ -146,6 +149,9 @@ export default function Admin({ me, onClose }) {
         <label><input type="checkbox" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} /> admin</label>
         <button type="submit">Add</button>
       </form>
+
+      <span id="fam-backups" className="admin-anchor" />
+      <BackupsPanel />
 
       <span id="fam-signin" className="admin-anchor" />
       <SignInProviders />
