@@ -4,6 +4,7 @@
 // science program that takes that kind of report (CoCoRaHS, mPING, NASA GLOBE).
 import { SCIENCE_KINDS, SKY_COVER, FALLING_IDS, CLOUD_IDS, PROGRAMS, compareReading, reportLine, scienceStreak } from '../../shared/science.js';
 import { sumHours, hourAt } from './week.js';
+import { dayAt } from './homeday.js';
 
 const DAY = 86_400_000;
 const KEEP_DAYS = 366;
@@ -168,12 +169,12 @@ export class ScienceService {
   }
 }
 
-export function registerScience(app, { science, requireUser, forecast, loc }) {
+export function registerScience(app, { science, requireUser, forecast, loc, homeToday = async () => dayAt() }) {
   app.get('/api/science', {
     preHandler: requireUser,
     schema: { querystring: { type: 'object', properties: { lat: { type: 'number', minimum: -90, maximum: 90 }, lon: { type: 'number', minimum: -180, maximum: 180 }, units: { type: 'string', enum: ['imperial', 'metric'] } } } },
   }, async (req) => {
-    let today = new Date().toISOString().slice(0, 10);
+    let today = await homeToday();
     if (req.query.lat != null && req.query.lon != null) {
       const fc = await forecast(loc(req.query)).catch(() => null);
       if (fc?.current?.time) today = fc.current.time.slice(0, 10);

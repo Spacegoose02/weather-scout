@@ -171,3 +171,30 @@ test('weather context and image decoding helpers', () => {
   assert.equal(decodeImage('nope'), null);
   assert.equal(decodeImage(PNG).mediaType, 'image/png');
 });
+
+test('daily limit survives a restart and failed answers do not count', async () => {
+  const { openDb } = await import('../src/db.js');
+  const { AiService, AiError } = await import('../src/ai.js');
+  const db = openDb(':memory:');
+  const cfg = { ai: { apiKey: 'sk-test', dailyLimit: 2 } };
+  let ai = new AiService(cfg, { db });
+  ai.take('u:1', '2026-12-22');
+  const giveBack = ai.take('u:1', '2026-12-22');
+  giveBack(); // no answer came, so it doesn't count
+  ai = new AiService(cfg, { db }); // "restart"
+  ai.take('u:1', '2026-12-22');
+  assert.throws(() => ai.take('u:1', '2026-12-22'), (e) => e instanceof AiError && e.statusCode === 429);
+  assert.doesNotThrow(() => ai.take('u:1', '2026-12-23'), 'a new day starts over');
+  assert.doesNotThrow(() => ai.take('u:2', '2026-12-22'), 'each person has their own count');
+});
+
+test('a failed AI call gives the question back', async () => {
+  let n = 0;
+  const fetchImpl = claude(() => (n++ === 0 ? { status: 400, type: 'error', error: { type: 'invalid_request_error', message: 'nope' } } : text('ok')));
+  const { app } = await testApp({ env: { ...KEY, AI_DAILY_LIMIT: '1' }, fetchImpl });
+  const q = ask({ messages: [{ role: 'user', content: 'hi' }] });
+  assert.notEqual((await app.inject(q)).statusCode, 200);
+  assert.equal((await app.inject(q)).statusCode, 200, 'the failed try did not use up the only question');
+  assert.equal((await app.inject(q)).statusCode, 429);
+  await app.close();
+});

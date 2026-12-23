@@ -2,6 +2,7 @@
 // weather log (what the sky looked like, the thermometer reading, rain, wind).
 // Anyone can read the log; signed-in people add to it, and admins or the
 // person who wrote an entry can remove it. Kept for a school year (400 days).
+import { dayAt, isDay } from './homeday.js';
 
 export const SKIES = ['sunny', 'partly', 'cloudy', 'fog', 'rain', 'storm', 'snow'];
 export const WINDS = ['calm', 'breezy', 'windy'];
@@ -50,7 +51,7 @@ export function logSummary(rows) {
   };
 }
 
-export function registerClassroom(app, { db, requireUser }) {
+export function registerClassroom(app, { db, requireUser, homeToday = async () => dayAt() }) {
   db.exec(SCHEMA);
   const list = () => db.prepare('SELECT l.id, l.user_id, l.day, l.sky, l.temp, l.units, l.precip, l.wind, l.note, u.username FROM class_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.day DESC, l.id DESC LIMIT 60').all()
     .map((r) => ({ id: r.id, day: r.day, sky: r.sky, temp: r.temp, units: r.units, precip: !!r.precip, wind: r.wind, note: r.note, by: r.username || null, mine: false, userId: r.user_id }));
@@ -67,7 +68,7 @@ export function registerClassroom(app, { db, requireUser }) {
     const b = req.body;
     const bad = validEntry(b);
     if (bad) return reply.code(400).send({ error: bad });
-    const day = b.day || new Date().toISOString().slice(0, 10);
+    const day = isDay(b.day) ? b.day : await homeToday();
     const r = db.prepare('INSERT INTO class_log (user_id, day, sky, temp, units, precip, wind, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(req.user.id, day, b.sky, b.temp ?? null, b.units || 'imperial', b.precip ? 1 : 0, b.wind ?? null, cleanNote(b.note));
     db.prepare("DELETE FROM class_log WHERE day < date('now', ?)").run(`-${KEEP_DAYS} days`);

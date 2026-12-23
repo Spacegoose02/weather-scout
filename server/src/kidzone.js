@@ -5,6 +5,7 @@
 import { fetchJson } from './cache.js';
 import { unitParams } from './providers/openmeteo.js';
 import { describeCode, isSnow, isWet } from './weathercodes.js';
+import { dayAt } from './homeday.js';
 
 const MIN = 60_000;
 const OPEN_METEO = 'https://api.open-meteo.com/v1/forecast';
@@ -185,7 +186,7 @@ export function mergeBadges(have = {}, add = {}) {
   return { badges: out, fresh };
 }
 
-export function registerKidZone(app, { db, cameras, cache, fetchImpl, requireUser, latLonSchema, loc }) {
+export function registerKidZone(app, { db, cameras, cache, fetchImpl, requireUser, latLonSchema, loc, homeToday = async () => dayAt() }) {
   db.exec(SCHEMA);
 
   // ---- saved progress -------------------------------------------------------------
@@ -269,7 +270,7 @@ export function registerKidZone(app, { db, cameras, cache, fetchImpl, requireUse
     if (!photo) return reply.code(400).send({ error: 'That does not look like a photo.' });
     if (photo.buf.length > MAX_PHOTO_BYTES) return reply.code(413).send({ error: 'That photo is too big.' });
     if (countPhotos.get(req.user.id).n >= MAX_PHOTOS) return reply.code(409).send({ error: 'Your photo album is full. Delete a few old ones first.' });
-    const takenOn = req.body.takenOn || new Date().toISOString().slice(0, 10);
+    const takenOn = req.body.takenOn || await homeToday();
     const r = addPhoto.run(req.user.id, req.body.spot.trim(), takenOn, photo.mime, photo.buf, req.body.weather ? JSON.stringify(req.body.weather) : null);
     return { photo: photoOut({ id: Number(r.lastInsertRowid), spot: req.body.spot.trim(), taken_on: takenOn, weather: req.body.weather ? JSON.stringify(req.body.weather) : null }) };
   });

@@ -244,11 +244,30 @@ export function pickProvider(ai) {
   return null;
 }
 
+const USAGE_SCHEMA = `
+CREATE TABLE IF NOT EXISTS ai_usage (
+  who TEXT NOT NULL,
+  day TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (who, day)
+);
+`;
+
 export class AiService {
-  constructor(cfg, { fetchImpl, log } = {}) {
+  constructor(cfg, { fetchImpl, log, db } = {}) {
     this.fetchImpl = fetchImpl;
     this.log = log;
-    this.usage = new Map(); // who -> { day, n }
+    // Questions asked per person per day, in the database so a restart doesn't reset them.
+    this.db = db;
+    if (db) {
+      db.exec(USAGE_SCHEMA);
+      this.usageGet = db.prepare('SELECT n FROM ai_usage WHERE who = ? AND day = ?');
+      this.usageAdd = db.prepare('INSERT INTO ai_usage (who, day, n) VALUES (?, ?, 1) ON CONFLICT (who, day) DO UPDATE SET n = n + 1');
+      this.usageBack = db.prepare('UPDATE ai_usage SET n = MAX(n - 1, 0) WHERE who = ? AND day = ?');
+      this.usagePrune = db.prepare('DELETE FROM ai_usage WHERE day < ?');
+    } else {
+      this.usage = new Map(); // tests and tools without a database: who|day -> n
+    }
     this.configure(cfg.ai);
   }
 
@@ -275,18 +294,28 @@ export class AiService {
     return { enabled: this.enabled, provider: this.provider, chat: this.enabled, cloud: this.enabled, search: this.canSearch };
   }
 
-  // A simple per-person daily cap so a curious kid can't run up the bill.
-  take(who) {
+  // A simple per-person daily cap so a curious kid can't run up the bill. `day` is
+  // the family's own calendar day (see homeday.js), so the count starts over at
+  // their midnight, not at 7 PM. Returns a function that gives the question back
+  // when no answer came, so failures don't use up the day's questions.
+  take(who, day = new Date().toISOString().slice(0, 10)) {
     const limit = this.cfg.dailyLimit;
-    if (!limit) return;
-    const day = new Date().toISOString().slice(0, 10);
-    const u = this.usage.get(who);
-    if (!u || u.day !== day) {
-      this.usage.set(who, { day, n: 1 });
-      return;
+    if (!limit) return () => {};
+    const used = this.db ? (this.usageGet.get(who, day)?.n ?? 0) : (this.usage.get(`${who}|${day}`) ?? 0);
+    if (used >= limit) throw new AiError(429, `That's all the questions for today (${limit}). Come back tomorrow!`);
+    if (this.db) {
+      if (!used) this.usagePrune.run(day); // first question of someone's day: drop older days
+      this.usageAdd.run(who, day);
+    } else {
+      this.usage.set(`${who}|${day}`, used + 1);
     }
-    if (u.n >= limit) throw new AiError(429, `That's all the questions for today (${limit}). Come back tomorrow!`);
-    u.n += 1;
+    let given = false;
+    return () => {
+      if (given) return;
+      given = true;
+      if (this.db) this.usageBack.run(who, day);
+      else this.usage.set(`${who}|${day}`, Math.max((this.usage.get(`${who}|${day}`) ?? 1) - 1, 0));
+    };
   }
 
   async create(params) {
@@ -451,7 +480,7 @@ function parseCloud(text) {
 }
 
 // ---- routes --------------------------------------------------------------------
-export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropics, impacts, fires, spc, news }) {
+export function registerAi(app, { ai, homeToday = async () => undefined, forecast, alerts, air, settle, loc, tropics, impacts, fires, spc, news }) {
   const off = (reply) => reply.code(404).send({ error: 'The AI helper is turned off on this server. An admin can add an Anthropic API key or an Ollama address to turn it on.' });
   const who = (req) => (req.user ? `u:${req.user.id}` : `ip:${req.ip}`);
   // Hurricane odds geocode NHC's town list the first time; don't hold a chat up for it.
@@ -488,10 +517,14 @@ export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropic
     place: { type: 'string', maxLength: 120 },
     kidMode: { type: 'boolean' },
   };
-  const handle = async (reply, fn) => {
+  // Counts the question against the person's daily limit, and gives it back if no answer comes.
+  const handle = async (req, reply, fn) => {
+    let giveBack = () => {};
     try {
+      giveBack = ai.take(who(req), await homeToday());
       return await fn();
     } catch (err) {
+      giveBack();
       if (err instanceof AiError) return reply.code(err.statusCode).send({ error: err.message });
       throw err;
     }
@@ -516,8 +549,7 @@ export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropic
     },
   }, async (req, reply) => {
     if (!ai.enabled) return off(reply);
-    return handle(reply, async () => {
-      ai.take(who(req));
+    return handle(req, reply, async () => {
       const context = await ctxFor(req.body, { storms: true });
       return ai.chat({ messages: req.body.messages, kidMode: !!req.body.kidMode, search: !!req.body.search, context });
     });
@@ -528,8 +560,7 @@ export function registerAi(app, { ai, forecast, alerts, air, settle, loc, tropic
     schema: { body: { type: 'object', required: ['image'], properties: { ...where, image: { type: 'string', maxLength: Math.ceil(MAX_IMAGE_BYTES * 1.4) } } } },
   }, async (req, reply) => {
     if (!ai.enabled) return off(reply);
-    return handle(reply, async () => {
-      ai.take(who(req));
+    return handle(req, reply, async () => {
       const context = await ctxFor(req.body);
       return ai.cloud({ image: req.body.image, kidMode: !!req.body.kidMode, context });
     });

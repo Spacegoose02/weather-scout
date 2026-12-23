@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { CLOUD_TYPES } from '../learn/topics.js';
 import { ZONES } from '../ocean/ocean.js';
 import { BADGES } from './logic.js';
+import { localDay } from '../day.js';
 
 const size = (o) => Object.keys(o || {}).length;
 const stormQuizzes = (p) => Object.keys(p.quizzes || {}).filter((k) => k.startsWith('storm-')).length;
@@ -84,10 +85,8 @@ export const setBadgeUser = (user) => {
   currentUser = user || null;
 };
 
-export const localDay = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export { localDay };
+
 const readLocal = (user) => {
   try {
     return JSON.parse(localStorage.getItem(kidKey(user)) || '{}');

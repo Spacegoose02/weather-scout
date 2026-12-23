@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { usePrefs } from './usePrefs.js';
 import Header from './components/Header.jsx';
 import AlertsBanner from './components/AlertsBanner.jsx';
+import ScreenBoundary from './components/ScreenBoundary.jsx';
 const WeatherMap = lazy(() => import('./components/WeatherMap.jsx'));
 const KidMode = lazy(() => import('./components/KidMode.jsx'));
 import DisplayName from './components/DisplayName.jsx';
@@ -41,6 +42,7 @@ import { configureVoice } from './kid/speak.js';
 import { useTheme } from './theme/useTheme.js';
 import { useA11y } from './a11y.js';
 import { startFollowReports } from './push.js';
+import { localDay } from './day.js';
 
 export default function App() {
   const [config, setConfig] = useState(null);
@@ -105,7 +107,7 @@ export default function App() {
       window.removeEventListener('hashchange', sync);
     };
   }, []);
-  const kidData = useKidData(user, weather?.kid?.date || new Date().toISOString().slice(0, 10));
+  const kidData = useKidData(user, weather?.kid?.date || localDay());
   const badgeCount = Object.keys(kidData.data.badges || {}).length;
   const lightningOn = !!config?.lightning?.enabled;
   const lightningMiles = lightningOn ? (prefs.lightningMiles ?? DEFAULT_ALERT_MILES) : 0;
@@ -218,6 +220,7 @@ export default function App() {
           )}
 
           <main id="main" tabIndex={-1}>
+            <ScreenBoundary resetKey={`${tab}|${kidMode ? 'kid' : 'grown'}|${route.section || ''}`}>
             <Suspense fallback={<Loading />}>
             {!weather && !error && ['today', 'play', 'explore', 'chaser', 'learn', 'school'].includes(tab) && !(tab !== 'today' && route.section === 'ocean') && <div className="card skeleton">{t('Fetching the sky…')}</div>}
             {weather && kidMode && ['today', 'play', 'explore', 'chaser'].includes(tab) && (
@@ -245,6 +248,7 @@ export default function App() {
             {tab === 'ask' && config.ai?.enabled && <AskExpert ai={config.ai} weather={weather} location={location} units={units} kidMode={kidMode} tts={config.tts} />}
             {tab === 'news' && <News isAdmin={!!user?.isAdmin} onAdmin={() => setModal('admin')} kidMode={kidMode} location={location} />}
             </Suspense>
+            </ScreenBoundary>
           </main>
         </>
       )}

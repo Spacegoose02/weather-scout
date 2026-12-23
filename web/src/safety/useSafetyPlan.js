@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { api } from '../api.js';
 import { cleanPlan, defaultPlan } from '../../../shared/safety-plan.js';
+import { localDay } from '../day.js';
 
 // The family safety plan, shared by every part of the app that shows it (the
 // plan editor, the pop-up shelter guide, the dashboard card, Rocky's storm
@@ -59,7 +60,7 @@ export const safetyActions = {
       throw e;
     });
   },
-  drill: () => call('/api/safety-plan/drill', { method: 'POST', body: {} }),
+  drill: () => call('/api/safety-plan/drill', { method: 'POST', body: { day: localDay() } }),
 };
 
 /** The plan, plus who may change it. Pass the signed-in user so it reloads on sign-in. */

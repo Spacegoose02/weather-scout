@@ -155,6 +155,11 @@ export const ES = {
   'Want your own cards?': '¿Quieres tus propias tarjetas?',
   'to pick, move and resize them.': 'para elegirlas, moverlas y cambiar su tamaño.',
   'This card hit a snag. Reload the page to try again.': 'Esta tarjeta tuvo un problema. Recarga la página para intentarlo de nuevo.',
+  'Oops, Rocky tripped over something.': 'Uy, Rocky se tropezó con algo.',
+  'Weather Scout was just updated. Reload to get the new version.': 'Weather Scout se acaba de actualizar. Recarga para ver la versión nueva.',
+  'This part of the app hit a snag. The rest still works.': 'Esta parte de la app tuvo un problema. El resto sigue funcionando.',
+  'Reload': 'Recargar',
+  'Try again': 'Intentar de nuevo',
 
   // Card names and blurbs
   '🌦️ Weather': '🌦️ El tiempo',

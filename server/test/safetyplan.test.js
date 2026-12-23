@@ -118,7 +118,9 @@ test('safety plan: grown-ups edit, kids tick the kit, guests never see phone num
   assert.equal((await app.inject({ method: 'PUT', url: '/api/safety-plan/kit/nope', headers: { cookie: kid }, payload: { done: true } })).statusCode, 404);
   const drill = await app.inject({ method: 'POST', url: '/api/safety-plan/drill', headers: { cookie: kid }, payload: {} });
   assert.equal(drill.statusCode, 200, drill.body);
-  assert.equal(drill.json().plan.lastDrill, new Date().toISOString().slice(0, 10));
+  // Stamped with the home location's date, which can be a day behind UTC in the evening.
+  const near = [0, -1, 1].map((d) => new Date(Date.now() + d * 86400_000).toISOString().slice(0, 10));
+  assert.ok(near.includes(drill.json().plan.lastDrill), drill.json().plan.lastDrill);
   assert.equal((await app.inject({ method: 'POST', url: '/api/safety-plan/drill', headers: { cookie: kid }, payload: { day: '2999-01-01' } })).statusCode, 400);
   // Editing the plan keeps the logged drill.
   const again = await app.inject({ method: 'PUT', url: '/api/safety-plan', headers: { cookie: admin }, payload: { ...k.plan, lastDrill: null } });
