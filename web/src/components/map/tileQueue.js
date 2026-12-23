@@ -37,5 +37,14 @@ export function createTileQueue(limit = 8) {
   };
 }
 
-/** How long to wait before trying a failed tile again: 1.5 s, then 4 s. */
-export const RETRY_MS = [1500, 4000];
+/**
+ * How long to wait before trying a failed tile again. The last wait repeats
+ * for as long as the tile is still on the map, so a dropped connection or a
+ * radar server that was down for a minute fills back in on its own instead of
+ * leaving blank squares until the page is reloaded.
+ */
+export const RETRY_MS = [1500, 4000, 10_000, 30_000];
+export const retryDelay = (tries) => RETRY_MS[Math.min(tries, RETRY_MS.length - 1)];
+
+/** A download that hasn't answered in this long is given up on, so it can't hold a place in the queue. */
+export const TILE_TIMEOUT_MS = 15_000;
