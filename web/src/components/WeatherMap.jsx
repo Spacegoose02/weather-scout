@@ -127,13 +127,19 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
     let cancelled = false;
     // New fill frames, or the US radar list arriving late (the blend needs it).
     const fillKey = (r) => `${r.fill?.sites?.length || 0}:${(r.frames || []).map((f) => f.fill || '').join('|')}`;
-    api('/api/radar').then((r) => {
+    // If the server can't be reached, keep asking (10 s, 20 s, 40 s, then every
+    // 2 minutes) instead of leaving the map without radar until a reload.
+    let firstTimer;
+    const firstRadar = (tries = 0) => api('/api/radar').then((r) => {
       if (cancelled) return;
       radarMeta.current = r;
       if (r.fill && !r.fill.sites?.length) setTimeout(() => !cancelled && refreshRadar(), 30_000);
       if (r.satellite) setSatMeta(r.satellite);
       setProducts(r.products || [{ id: 'composite', name: 'Radar', legend: 'dbz', frames: r.frames }]);
+    }).catch(() => {
+      if (!cancelled) firstTimer = setTimeout(() => firstRadar(tries + 1), Math.min(120_000, 10_000 * 2 ** tries));
     });
+    firstRadar();
     // The Canada/Mexico frames are fixed snapshots, so pick up new ones every 10 minutes
     // (and sooner if the server didn't have the US radar list yet).
     const refreshRadar = () => api('/api/radar').then((r) => {
@@ -341,6 +347,7 @@ export default function WeatherMap({ center, alerts, units = 'imperial', layers:
       clearTimeout(tideTimer);
       clearInterval(natTimer);
       clearInterval(radarTimer);
+      clearTimeout(firstTimer);
       unlimit();
       reload.current = {};
       tideLayer.current = null;

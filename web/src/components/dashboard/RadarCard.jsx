@@ -25,14 +25,22 @@ export default function RadarCard({ location, size, onOpen }) {
     baseMap(darkQuery()?.matches ? 'dark' : 'light').addTo(m);
     L.circleMarker([location.lat, location.lon], { radius: 6, color: '#fff', weight: 3, fillColor: '#2f6fde', fillOpacity: 1 }).addTo(m);
     let live = true;
+    let retry;
+    let fails = 0;
     const load = () => api('/api/radar').then((r) => {
       if (!live) return;
+      fails = 0;
       loop.current?.remove();
       // The same look as the full radar, Canada and Mexico included.
       loop.current = radarLoop(m, r.frames, r);
       setFrames(r.frames);
       setFrame(r.frames.length - 1);
-    }).catch(() => {});
+    }).catch(() => {
+      // Server not answering: try again soon (10 s, 20 s, 40 s...) rather than
+      // saying "Loading…" until the 5-minute refresh.
+      clearTimeout(retry);
+      if (live) retry = setTimeout(load, Math.min(120_000, 10_000 * 2 ** fails++));
+    });
     load();
     const refresh = setInterval(load, 5 * 60_000);
     // The card can change size while editing.
@@ -41,6 +49,7 @@ export default function RadarCard({ location, size, onOpen }) {
     return () => {
       live = false;
       clearInterval(refresh);
+      clearTimeout(retry);
       ro.disconnect();
       m.remove();
       loop.current = null;

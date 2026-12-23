@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { NEXRAD_EXTENT, maskRect, nexradReach } from '../../../../shared/radarcoverage.js';
 import { decodeN0q, decodeUb, despeckle, upsample, paint } from './radarPixels.js';
-import { createTileQueue, RETRY_MS } from './tileQueue.js';
+import { createTileQueue, retryDelay, TILE_TIMEOUT_MS } from './tileQueue.js';
 
 // The radar map's two reflectivity layers, drawn the same way so North America
 // looks like one map: the US NEXRAD mosaic (IEM) and the Canada/Mexico layer
@@ -30,10 +30,12 @@ const queue = createTileQueue(8);
 function loadImage(url, cors) {
   return new Promise((resolve) => {
     const img = new Image();
+    // A connection that stalls never answers at all; give up and try again later.
+    const timer = setTimeout(() => { img.onload = img.onerror = null; img.src = ''; resolve(null); }, TILE_TIMEOUT_MS);
     if (cors) img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
     img.src = url;
   });
 }
@@ -68,31 +70,43 @@ async function download(url, decode, clean) {
   }
 }
 
-function source(url, decode, clean, { priority = () => 0, alive = () => true } = {}) {
-  let p = cache.get(url);
-  if (p) {
+// Each source tile is downloaded once, for every map tile that wants it (past
+// a source's real detail, several map tiles share one). It keeps trying while
+// any of them is still on the map, at the best priority among them.
+function source(url, decode, clean, want = { priority: () => 0, alive: () => true }) {
+  let entry = cache.get(url);
+  if (entry) {
     cache.delete(url);
-    cache.set(url, p); // most recently used last
-    return p;
+    cache.set(url, entry); // most recently used last
+    entry.wants.add(want);
+    return entry.promise;
   }
-  p = new Promise((resolve) => {
+  const wants = new Set([want]);
+  const alive = () => [...wants].some((w) => w.alive());
+  const priority = () => Math.max(...[...wants].map((w) => w.priority()));
+  const promise = new Promise((resolve) => {
     let tries = 0;
     const attempt = () => queue.add({
       priority,
       alive,
       cancel: () => resolve(null),
       run: () => download(url, decode, clean).then((r) => {
-        // A radar server that is busy turns some tiles away: try those again.
-        if (r || tries >= RETRY_MS.length) return resolve(r);
-        setTimeout(() => (alive() ? attempt() : resolve(null)), RETRY_MS[tries++]);
+        // A radar server that is busy turns some tiles away, and connections
+        // drop: keep trying, more slowly, for as long as the tile is on the map.
+        if (r) return resolve(r);
+        setTimeout(() => (alive() ? attempt() : resolve(null)), retryDelay(tries++));
       }),
     });
     attempt();
   });
-  p.then((r) => { if (!r && cache.get(url) === p) cache.delete(url); }); // don't keep a failed download
-  cache.set(url, p);
+  entry = { promise, wants };
+  promise.then((r) => {
+    wants.clear(); // done: don't hold on to the map tiles
+    if (!r && cache.get(url) === entry) cache.delete(url); // don't keep a failed download
+  });
+  cache.set(url, entry);
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
-  return p;
+  return promise;
 }
 
 const DbzLayer = L.GridLayer.extend({
