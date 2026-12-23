@@ -272,9 +272,9 @@ export async function buildApp({ config, fetchImpl: rawFetch = fetch, logger = t
       app.log.warn({ err: err.message }, 'optional data source failed');
       return null;
     }
-  };  // Today's date at the home location (DEFAULT_LAT/LON), for anything stamped with a day.
+  };
+  // Today's date at the home location (DEFAULT_LAT/LON), for anything stamped with a day.
   const homeToday = async () => dayAt((await settle(forecast(loc(cfg.defaultLocation))))?.utcOffsetSeconds);
-
 
   // The compact, kid-safe summary shared by connected apps and the Windows widget.
   // Location defaults to the server's home location.
