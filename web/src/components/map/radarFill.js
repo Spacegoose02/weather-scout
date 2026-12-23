@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { NEXRAD_EXTENT, maskRect, nexradReach } from '../../../../shared/radarcoverage.js';
 import { decodeN0q, decodeUb, despeckle, upsample, paint } from './radarPixels.js';
+import { createTileQueue, RETRY_MS } from './tileQueue.js';
 
 // The radar map's two reflectivity layers, drawn the same way so North America
 // looks like one map: the US NEXRAD mosaic (IEM) and the Canada/Mexico layer
@@ -11,49 +12,84 @@ import { decodeN0q, decodeUb, despeckle, upsample, paint } from './radarPixels.j
 // see well (with a soft edge), so the two meet in a blend, not at a line.
 
 // The sources let pages read their pixels. If one ever stops, show its tiles
-// as plain pictures rather than none at all.
-const readable = new Map();
+// as plain pictures rather than none at all. A tile that fails only when asked
+// for readable pixels but loads as a plain picture is a strike against its
+// host; one strike could be a blip, so it takes a few before we give up.
+const strikes = new Map();
+const STRIKES_MAX = 3;
+const readable = (host) => (strikes.get(host) || 0) < STRIKES_MAX;
 
-// Decoded source tiles, shared by every zoom drawn from them. Each is 64 KB.
+// Decoded source tiles, shared by every zoom drawn from them. Each is 64 KB, so
+// this is about 30 MB: enough for a whole loop of a big screen at two zooms.
 const cache = new Map();
-const CACHE_MAX = 240;
+const CACHE_MAX = 480;
 
-function source(url, decode, clean) {
+// Every radar tile download goes through one queue (see tileQueue.js).
+const queue = createTileQueue(8);
+
+function loadImage(url, cors) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+// One try at one tile: its dBZ codes, or the plain picture, or null.
+async function download(url, decode, clean) {
+  const host = url.split('/')[2];
+  const cors = readable(host);
+  const img = await loadImage(url, cors);
+  if (!img) {
+    if (!cors) return null;
+    // Refused outright, or only refused to be read across sites? A plain try tells.
+    const plain = await loadImage(url, false);
+    if (plain) strikes.set(host, (strikes.get(host) || 0) + 1);
+    return plain ? { img: plain } : null;
+  }
+  if (!cors) return { img };
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || 256;
+    c.height = img.naturalHeight || 256;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    let codes = decode(px);
+    if (clean) codes = clean(codes, c.width, c.height);
+    strikes.delete(host);
+    return { codes, size: c.width };
+  } catch {
+    strikes.set(host, STRIKES_MAX);
+    return { img };
+  }
+}
+
+function source(url, decode, clean, { priority = () => 0, alive = () => true } = {}) {
   let p = cache.get(url);
   if (p) {
     cache.delete(url);
     cache.set(url, p); // most recently used last
     return p;
   }
-  const host = url.split('/')[2];
-  const load = (cors) => new Promise((resolve) => {
-    const img = new Image();
-    if (cors) img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (!cors) return resolve({ img });
-      try {
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth || 256;
-        c.height = img.naturalHeight || 256;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0);
-        const px = ctx.getImageData(0, 0, c.width, c.height).data;
-        let codes = decode(px);
-        if (clean) codes = clean(codes, c.width, c.height);
-        resolve({ codes, size: c.width });
-      } catch {
-        readable.set(host, false);
-        resolve({ img });
-      }
-    };
-    img.onerror = () => {
-      // Maybe it can't be read across sites: try once more as a plain picture.
-      if (cors) { readable.set(host, false); load(false).then(resolve); } else resolve(null);
-    };
-    img.src = url;
+  p = new Promise((resolve) => {
+    let tries = 0;
+    const attempt = () => queue.add({
+      priority,
+      alive,
+      cancel: () => resolve(null),
+      run: () => download(url, decode, clean).then((r) => {
+        // A radar server that is busy turns some tiles away: try those again.
+        if (r || tries >= RETRY_MS.length) return resolve(r);
+        setTimeout(() => (alive() ? attempt() : resolve(null)), RETRY_MS[tries++]);
+      }),
+    });
+    attempt();
   });
-  p = load(readable.get(host) !== false);
-  p.then((r) => { if (!r) cache.delete(url); }); // don't keep a failed download
+  p.then((r) => { if (!r && cache.get(url) === p) cache.delete(url); }); // don't keep a failed download
   cache.set(url, p);
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return p;
@@ -81,7 +117,13 @@ const DbzLayer = L.GridLayer.extend({
     const k = Math.max(0, coords.z - dataZoom);
     const src = { x: coords.x >> k, y: coords.y >> k, z: coords.z - k };
     const scale = 2 ** k;
-    source(L.Util.template(this._url, src), decode, clean).then((r) => {
+    // The frame on screen goes first; a tile the map has since dropped is skipped.
+    const job = {
+      priority: () => (this.options.opacity > 0 ? 1 : 0),
+      alive: () => !!this._map && tile.isConnected,
+    };
+    // After Leaflet has put the tile on the map, so it counts as alive.
+    Promise.resolve().then(() => source(L.Util.template(this._url, src), decode, clean, job)).then((r) => {
       if (!r) return done(null, tile);
       const ctx = tile.getContext('2d');
       const span = size / scale;

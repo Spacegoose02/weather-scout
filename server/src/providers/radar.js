@@ -143,6 +143,11 @@ export function radarFrames(now = Date.now(), count = 11) {
 // and a few state radars) into one free tile set: 10-minute frames for the last
 // 2 hours, zoom 7 at most, one colour scheme ("Universal Blue", id 2), for
 // personal and educational use with a credit link. Set WORLD_RADAR=off to hide it.
+// The map reads each pixel back to dBZ and repaints it in the NWS colours, so
+// ask for the plain tiles: no smoothing (its blended edge colours read back as
+// the wrong dBZ, which put red and pink specks over Canada when zoomed out; the
+// map smooths on its own) and no second palette for snow (one table of colours
+// to read back, with fewer near-misses). The URL's last part is {smooth}_{snow}.
 export const RAINVIEWER_JSON = 'https://api.rainviewer.com/public/weather-maps.json';
 export const RAINVIEWER_MAX_ZOOM = 7;
 
@@ -152,7 +157,7 @@ export async function worldRadarFrames(fetchImpl) {
   if (!host) return [];
   return (raw?.radar?.past || [])
     .filter((f) => Number.isFinite(f?.time) && typeof f.path === 'string' && /^\/[A-Za-z0-9/_-]+$/.test(f.path))
-    .map((f) => ({ time: new Date(f.time * 1000).toISOString(), url: `${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png` }))
+    .map((f) => ({ time: new Date(f.time * 1000).toISOString(), url: `${host}${f.path}/256/{z}/{x}/{y}/2/0_0.png` }))
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
