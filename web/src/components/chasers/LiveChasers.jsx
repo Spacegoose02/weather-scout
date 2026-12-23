@@ -47,17 +47,19 @@ export const KidChaserTip = () => (
   </p>
 );
 
-// "Storm chasers live" in the Storm Center: streams to watch, the trusted
-// channels when nobody is live, and the pop-up setting.
-export default function LiveChasers({ kid, popups }) {
-  const { data, error } = useLiveChasers({ kid });
+// "Storm chasers live": streams to watch, the trusted channels when nobody is
+// live, and the pop-up setting. Shown on its own page (Learn, Live chasers) and
+// in the Storm Center. Pass the app's shared feed to skip a second poll.
+export default function LiveChasers({ kid, popups, feed, page = false }) {
+  const own = useLiveChasers({ kid, enabled: !feed });
+  const { data, error } = feed || own;
   const [playing, setPlaying] = useState(null);
   const streams = data?.streams || [];
   const offline = (data?.channels || []).filter((c) => !c.live);
 
   return (
-    <section className="topic-section chasers" aria-label="Storm chasers live">
-      <h3>🎥 Storm chasers live</h3>
+    <section className={page ? 'chasers' : 'topic-section chasers'} aria-label="Storm chasers live">
+      {page ? <h2>🎥 Storm chasers live</h2> : <h3>🎥 Storm chasers live</h3>}
       {kid && <KidChaserTip />}
       {playing && <ChaserPlayer stream={playing} kid={kid} onClose={() => setPlaying(null)} />}
       {!data && !error && <p className="hint">Looking for chasers on the road…</p>}

@@ -557,9 +557,12 @@ Windy (it never downloads or stores them), and credits every webcam to Windy.com
 
 ### Live storm chasers
 
-*Learn → Storm Center* shows storm chasers who are streaming live on YouTube, and a small pop-up
-appears when they're live while severe warnings or watches are active near you. Each person picks
-*When storms are near me* (default), *Whenever storm chasers are live*, or *Never* under the list.
+*Learn → Live chasers* (or `#chasers`) shows storm chasers who are streaming live on YouTube, and the
+Storm Center moves them to its top while someone is live. Whenever a chaser is live, grown-ups see a
+slim *LIVE* strip under the tabs with a one-tap *Watch* button, and a small pop-up appears when
+they're live while severe warnings or watches are active near you. Each person picks
+*When storms are near me* (default), *Whenever storm chasers are live*, or *Never* (no pop-up and no
+strip) under the list.
 With no setup, Weather Scout checks a trusted list of chaser channels (Ryan Hall Y'all, Reed Timmer,
 Pecos Hank, Max Velocity, Live Storms Media, Vince Waelti) through their public live pages. Admins
 can change the list, and add an optional YouTube Data API v3 key, in *Family & settings*: the key adds

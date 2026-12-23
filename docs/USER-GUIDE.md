@@ -104,6 +104,8 @@ Four sections, each with a **Kids / Grown-ups** switch for the wording.
   conditions, and *Why is this happening?* answers questions about today's weather, with read-aloud.
 - **⛈️ Storm Center**: tornadoes, wildfires and hurricanes explained, what is happening near you, and trusted
   storm chasers who are streaming live.
+- **🎥 Live chasers**: storm chasers streaming live right now, on their own page (a red badge shows how many are
+  live). Whenever someone is live, a *LIVE* strip under the tabs opens the stream in one tap from any screen.
 - **📼 Storm replay**: archived radar of famous storms (derechos, blizzards, lake-effect snow, hurricanes and,
   for grown-ups, tornado outbreaks) played back with Rocky's narration, the wettest stretch at your place this
   week, or any day since 1995.

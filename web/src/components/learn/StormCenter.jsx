@@ -36,13 +36,14 @@ function LiveNow({ hazard, alerts, location, storms }) {
   );
 }
 
-export default function StormCenter({ audience, weather, location, onBack, initial = 'tornado', chasers }) {
+export default function StormCenter({ audience, weather, location, onBack, initial = 'tornado', chasers, chaserFeed }) {
   const kid = audience === 'kid';
   const pick = (x) => (kid ? x.kid : x.adult);
   const [id, setId] = useState(initial);
   const [storms, setStorms] = useState(null);
   const hazard = hazardById(id);
   const alerts = weather?.alerts || [];
+  const chasersLive = ((chaserFeed || chasers?.feed)?.data?.streams?.length || 0) > 0;
 
   useEffect(() => {
     if (id !== 'hurricane' || storms) return;
@@ -64,12 +65,15 @@ export default function StormCenter({ audience, weather, location, onBack, initi
         })}
       </div>
 
+      {/* Someone chasing right now goes to the top, so it isn't lost below the fold. */}
+      {chasersLive && <LiveChasers kid={kid} popups={chasers} feed={chaserFeed} />}
+
       <p className="topic-intro">{pick(hazard)}</p>
       <SpeakButton text={pick(hazard)} />
 
       <LiveNow hazard={hazard} alerts={alerts} location={location} storms={storms} />
 
-      <LiveChasers kid={kid} popups={chasers} />
+      {!chasersLive && <LiveChasers kid={kid} popups={chasers} feed={chaserFeed} />}
 
       <section className="topic-section">
         <h3>How {hazard.title.toLowerCase()} form</h3>

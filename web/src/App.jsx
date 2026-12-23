@@ -36,6 +36,7 @@ import OfflineBanner from './components/OfflineBanner.jsx';
 import { useLive } from './live.js';
 import { DEFAULT_ALERT_MILES } from '../../shared/lightning.js';
 import ChaserPopup from './components/chasers/ChaserPopup.jsx';
+import { useLiveChasers } from './components/chasers/useLiveChasers.js';
 import FireDetailHost from './components/hazards/FireDetail.jsx';
 import { popupMode } from './chasers/chasers.js';
 import { configureVoice } from './kid/speak.js';
@@ -113,7 +114,10 @@ export default function App() {
   const lightningMiles = lightningOn ? (prefs.lightningMiles ?? DEFAULT_ALERT_MILES) : 0;
   const theme = useTheme(prefs.theme, weather, { holidays: prefs.holidays !== false });
   useA11y(prefs.a11y);
-  const chasers = { mode: popupMode(prefs.chaserPopups), onChange: (m) => setPrefs({ chaserPopups: m }) };
+  // One live storm chaser feed for the whole app: the strip under the tabs,
+  // the pop-up, the Learn badge and the Live chasers page.
+  const chaserFeed = useLiveChasers({ kid: kidMode, enabled: !!config && !(config.auth.required && !user) });
+  const chasers = { mode: popupMode(prefs.chaserPopups), onChange: (m) => setPrefs({ chaserPopups: m }), feed: chaserFeed };
 
   // Read-aloud uses the voice the admin picked in Family & settings (Kokoro when set up).
   useEffect(() => configureVoice({ enabled: config?.tts?.enabled, fallback: config?.tts?.fallback }), [config?.tts?.enabled, config?.tts?.fallback]);
@@ -199,6 +203,15 @@ export default function App() {
             ))}
           </nav>
 
+          <ChaserPopup
+            alerts={weather?.alerts || []}
+            kidMode={kidMode}
+            mode={chasers.mode}
+            onMode={chasers.onChange}
+            feed={chaserFeed}
+            onPage={tab === 'learn' && route.section === 'chasers'}
+            onAll={() => go('learn', 'chasers')}
+          />
           <OfflineBanner onRetry={load} />
           {live.note && <div className="live-note card" role="status">{live.note}</div>}
           {error && (
@@ -253,7 +266,6 @@ export default function App() {
         </>
       )}
 
-      {!blocked && <ChaserPopup alerts={weather?.alerts || []} kidMode={kidMode} mode={chasers.mode} onMode={chasers.onChange} />}
       {!blocked && <SafetyCenter alerts={weather?.alerts} kidMode={kidMode} user={user} onSignIn={() => setModal('signin')} />}
       {!blocked && <FireDetailHost location={location} kidMode={kidMode} />}
 
