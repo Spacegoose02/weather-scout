@@ -9,7 +9,8 @@ import StormCenter from './StormCenter.jsx';
 import Raccoon from '../Raccoon.jsx';
 import Ocean from '../ocean/Ocean.jsx';
 import StormReplay from '../replay/StormReplay.jsx';
-import { LEARN_SECTIONS } from '../../nav.js';
+import { learnSectionsFor } from '../../nav.js';
+import LiveChasers from '../chasers/LiveChasers.jsx';
 import { stopSpeaking } from '../../kid/speak.js';
 import '../../learn/learn.css';
 
@@ -39,6 +40,10 @@ export default function Learn({ weather, location, units, kidMode, chasers, ai, 
   useEffect(() => () => stopSpeaking(), [view, section]);
   const kid = audience === 'kid';
   const live = (weather?.alerts || []).filter((a) => HAZARDS.some((h) => h.alerts.test(a.event || ''))).length;
+  const chasersLive = chasers?.feed?.data?.streams?.length || 0;
+  // The app's feed is fetched for the view that is showing (kid-safe in Kid
+  // mode), so a grown-up previewing "Kids" here gets its own kid-safe feed.
+  const feedFor = (forKid) => (forKid === kidMode ? chasers?.feed : undefined);
 
   const toggle = !kidMode && (
     <div className="audience-toggle" role="group" aria-label="Who is learning?">
@@ -49,10 +54,11 @@ export default function Learn({ weather, location, units, kidMode, chasers, ai, 
 
   const bar = (
     <nav className="learn-sections" aria-label={kidMode ? 'Weather School' : 'Learn & Explore'}>
-      {LEARN_SECTIONS.map((s) => (
+      {learnSectionsFor(kidMode).map((s) => (
         <button key={s.id} className={section === s.id ? 'active' : ''} aria-current={section === s.id} onClick={() => go(s.id)}>
           <span aria-hidden>{s.emoji}</span> {kidMode ? s.kidLabel : s.label}
           {s.id === 'storms' && live > 0 && <span className="tile-badge">Live</span>}
+          {s.id === 'chasers' && chasersLive > 0 && <span className="tile-badge">{chasersLive} live</span>}
         </button>
       ))}
     </nav>
@@ -75,12 +81,23 @@ export default function Learn({ weather, location, units, kidMode, chasers, ai, 
       </div>
     );
   }
+  if (section === 'chasers' && !kidMode) {
+    return (
+      <div className="learn">
+        {bar}
+        {toggle}
+        <article className="card chasers-page">
+          <LiveChasers kid={kid} popups={chasers} feed={feedFor(kid)} page />
+        </article>
+      </div>
+    );
+  }
   if (section === 'storms') {
     return (
       <div className="learn">
         {bar}
         {toggle}
-        <StormCenter audience={audience} weather={weather} location={location} onBack={() => go('lessons')} initial={hazard} chasers={chasers} />
+        <StormCenter audience={audience} weather={weather} location={location} onBack={() => go('lessons')} initial={hazard} chasers={chasers} chaserFeed={feedFor(kid)} />
       </div>
     );
   }

@@ -23,17 +23,20 @@ export const KID_TABS = [
 export const LEARN_SECTIONS = [
   { id: 'lessons', label: 'Lessons', kidLabel: 'Lessons', emoji: '📚' },
   { id: 'storms', label: 'Storm Center', kidLabel: 'Storm Center', emoji: '⛈️' },
+  // Kids watch chasers on their own Storm Chaser tab instead.
+  { id: 'chasers', label: 'Live chasers', emoji: '🎥', adultOnly: true },
   { id: 'replay', label: 'Storm replay', kidLabel: 'Storm replay', emoji: '📼' },
   { id: 'ocean', label: 'Ocean', kidLabel: "Rocky's Ocean Lab", emoji: '🌊' },
 ];
 
 export const tabsFor = (kidMode, aiOn) => (kidMode ? KID_TABS : ADULT_TABS).filter((t) => !t.ai || aiOn);
+export const learnSectionsFor = (kidMode) => LEARN_SECTIONS.filter((s) => !kidMode || !s.adultOnly);
 
 // Old tab names (from bookmarks, notifications and the old menu) and the
 // tabs that only exist in the other view, mapped to where they live now.
 const MOVED = {
-  adult: { ocean: ['learn', 'ocean'], storms: ['learn', 'storms'], school: ['learn', null], kids: ['today', null], play: ['today', null], explore: ['today', null], chaser: ['today', null], badges: ['today', null] },
-  kid: { learn: ['school', null], ocean: ['school', 'ocean'], storms: ['school', 'storms'], kids: ['today', null], badges: ['today', null], map: ['chaser', null], models: ['today', null], news: ['today', null] },
+  adult: { ocean: ['learn', 'ocean'], storms: ['learn', 'storms'], chasers: ['learn', 'chasers'], live: ['learn', 'chasers'], school: ['learn', null], kids: ['today', null], play: ['today', null], explore: ['today', null], chaser: ['today', null], badges: ['today', null] },
+  kid: { chasers: ['chaser', null], live: ['chaser', null], learn: ['school', null], ocean: ['school', 'ocean'], storms: ['school', 'storms'], kids: ['today', null], badges: ['today', null], map: ['chaser', null], models: ['today', null], news: ['today', null] },
 };
 
 // Turn "#learn/ocean" into { tab: 'learn', section: 'ocean' }, fitted to the
@@ -49,8 +52,9 @@ export function parseRoute(hash, { kidMode = false, aiOn = false } = {}) {
   }
   const tabs = tabsFor(kidMode, aiOn);
   if (!tabs.some((t) => t.id === tab)) return { tab: 'today', section: null };
+  if (kidMode && tab === 'school' && section === 'chasers') return { tab: 'chaser', section: null };
   if (tab === 'learn' || tab === 'school') {
-    if (!LEARN_SECTIONS.some((s) => s.id === section)) section = 'lessons';
+    if (!learnSectionsFor(kidMode).some((s) => s.id === section)) section = 'lessons';
   } else section = null;
   return { tab, section };
 }

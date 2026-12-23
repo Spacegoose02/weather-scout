@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, routeHash, tabsFor } from './nav.js';
+import { learnSectionsFor, parseRoute, routeHash, tabsFor } from './nav.js';
 
 describe('tabsFor', () => {
   it('gives grown-ups six tabs with AI on and five without', () => {
@@ -37,6 +37,20 @@ describe('parseRoute', () => {
     expect(parseRoute('#nope/zzz')).toEqual({ tab: 'today', section: null });
     expect(parseRoute('')).toEqual({ tab: 'today', section: null });
     expect(parseRoute('#learn/zzz').section).toBe('lessons');
+  });
+});
+
+describe('live chasers', () => {
+  it('has its own Learn page with short links to it', () => {
+    expect(parseRoute('#learn/chasers')).toEqual({ tab: 'learn', section: 'chasers' });
+    expect(parseRoute('#chasers')).toEqual({ tab: 'learn', section: 'chasers' });
+    expect(parseRoute('#live')).toEqual({ tab: 'learn', section: 'chasers' });
+  });
+  it('sends kids to their Storm Chaser tab', () => {
+    expect(parseRoute('#chasers', { kidMode: true })).toEqual({ tab: 'chaser', section: null });
+    expect(parseRoute('#learn/chasers', { kidMode: true })).toEqual({ tab: 'chaser', section: null });
+    expect(learnSectionsFor(true).map((s) => s.id)).not.toContain('chasers');
+    expect(learnSectionsFor(false).map((s) => s.id)).toContain('chasers');
   });
 });
 

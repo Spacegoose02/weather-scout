@@ -16,5 +16,11 @@
 .chaser-toast-text .hint { margin: 0; font-size: 0.85rem; }
 @media (max-width: 520px) { .chaser-toast { left: 16px; right: 16px; max-width: none; } }
 
+/* "Chasers are live" strip under the tabs. */
+.chaser-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border-left: 4px solid #d62828; }
+.chaser-strip .chaser-strip-text { flex: 1 1 200px; min-width: 0; text-align: left; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chaser-strip button:not(.link) { padding: 6px 12px; }
+.chasers-page h2 { margin-top: 0; }
+
 /* Sit above the phone tab bar. */
 @media (max-width: 640px) { .chaser-toast { bottom: calc(80px + env(safe-area-inset-bottom)); } }
