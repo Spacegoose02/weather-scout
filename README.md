@@ -210,6 +210,9 @@ The screenshots use made-up demo weather for Kansas City, MO.
   "why" and news questions (kid-safe science sites only in Kid Mode). See [AI helper](#ai-helper).
 - **Connected apps**: a keyed, kid-safe weather summary for Den-Duty boards, Home Assistant or
   scripts ([docs/CONNECT.md](docs/CONNECT.md)).
+- **AI assistants:** Claude, ChatGPT, Home Assistant Assist and other MCP clients can ask Weather Scout
+  about the weather, alerts, storms, lightning and cameras through its connector at `/mcp`
+  ([docs/AI.md](docs/AI.md)).
 - **Your own weather station** (Ecowitt, Ambient Weather, Tempest, or anything that speaks the
   Weather Underground protocol) next to the forecast, and **Home Assistant** sensors over MQTT
   with auto-discovery, or its REST API ([docs/HOME-ASSISTANT.md](docs/HOME-ASSISTANT.md)).

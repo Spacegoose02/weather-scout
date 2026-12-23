@@ -21,6 +21,9 @@ const ADMIN_SECTIONS = [
   ['cameras', '📷 Cameras'],
 ];
 
+// What an app key may read (server/src/appkeys.js).
+const SCOPE_LABEL = { apps: 'Family apps', ai: 'AI assistants' };
+
 export default function Admin({ me, onClose }) {
   const [users, setUsers] = useState([]);
   const [feeds, setFeeds] = useState([]);
@@ -28,6 +31,7 @@ export default function Admin({ me, onClose }) {
   const [keys, setKeys] = useState([]);
   const [newKey, setNewKey] = useState(null);
   const [keyName, setKeyName] = useState('Den-Duty');
+  const [keyScopes, setKeyScopes] = useState(['apps']);
   const [media, setMedia] = useState([]);
   const [mediaForm, setMediaForm] = useState({ kind: 'youtube', url: '', title: '', scope: 'national', kidSafe: true });
   const [suggestions, setSuggestions] = useState([]);
@@ -154,12 +158,16 @@ export default function Admin({ me, onClose }) {
 
       <span id="fam-apps" className="admin-anchor" />
       <h3>Connected apps</h3>
-      <p className="hint">Give Den-Duty (or Home Assistant) a key so it can show the weather card on kid boards and the family wall.</p>
+      <p className="hint">
+        Give Den-Duty (or Home Assistant) a key so it can show the weather card on kid boards and the family wall.
+        Give an AI assistant (Claude, ChatGPT, Home Assistant Assist) an <strong>AI assistants</strong> key so it can ask Weather Scout
+        about the weather through its connector at <code>{window.location.origin}/mcp</code>. No key can read journals, photos or accounts.
+      </p>
       {keys.length > 0 && (
         <ul className="feeds">
           {keys.map((k) => (
             <li key={k.id}>
-              🔑 {k.name} <code>…{k.hint}</code> · {k.lastUsedAt ? `last used ${new Date(`${k.lastUsedAt}Z`).toLocaleString()}` : 'not used yet'}{' '}
+              🔑 {k.name} <code>…{k.hint}</code> · {(k.scopes || ['apps']).map((x) => SCOPE_LABEL[x] || x).join(' + ')} · {k.lastUsedAt ? `last used ${new Date(`${k.lastUsedAt}Z`).toLocaleString()}` : 'not used yet'}{' '}
               <button className="link danger" onClick={() => confirm(`Remove the key for ${k.name}? It stops working right away.`) && act(() => api(`/api/admin/app-keys/${k.id}`, { method: 'DELETE' }))}>remove</button>
             </li>
           ))}
@@ -168,15 +176,33 @@ export default function Admin({ me, onClose }) {
       {newKey && (
         <div className="newkey" role="status">
           <p><strong>Copy this key now.</strong> It won't be shown again. In Den-Duty, paste it with this server's address: <code>{window.location.origin}</code></p>
-          <code className="keytext">{newKey}</code>{' '}
-          <button className="ghost" onClick={() => navigator.clipboard?.writeText(newKey)}>Copy</button>
+          {newKey.scopes?.includes('ai') && (
+            <p className="hint">
+              AI connector address: <code>{window.location.origin}/mcp</code>. Send the key as <code>Authorization: Bearer …</code>.
+              For Claude Code: <code>claude mcp add --transport http weather-scout {window.location.origin}/mcp --header "Authorization: Bearer {newKey.key}"</code>
+            </p>
+          )}
+          <code className="keytext">{newKey.key}</code>{' '}
+          <button className="ghost" onClick={() => navigator.clipboard?.writeText(newKey.key)}>Copy</button>
         </div>
       )}
       <form className="form inline" onSubmit={(e) => {
         e.preventDefault();
-        act(async () => setNewKey((await api('/api/admin/app-keys', { method: 'POST', body: { name: keyName } })).key));
+        act(async () => setNewKey(await api('/api/admin/app-keys', { method: 'POST', body: { name: keyName, scopes: keyScopes } })));
       }}>
         <input placeholder="App name" value={keyName} onChange={(e) => setKeyName(e.target.value)} required maxLength={60} />
+        {Object.entries(SCOPE_LABEL).map(([id, label]) => (
+          <label key={id} className="check">
+            <input
+              type="checkbox"
+              checked={keyScopes.includes(id)}
+              onChange={(e) => setKeyScopes((cur) => {
+                const next = e.target.checked ? [...cur, id] : cur.filter((x) => x !== id);
+                return next.length ? next : cur;
+              })}
+            />{' '}{label}
+          </label>
+        ))}
         <button type="submit">Make a key</button>
       </form>
 
